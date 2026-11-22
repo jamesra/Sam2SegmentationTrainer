@@ -1374,3 +1374,16 @@ body[data-card-size="small"] .card-score .cs-short {
   .update-strip-main { flex-wrap: wrap; }
   .update-strip-line { flex-basis: 100%; white-space: normal; }
 }
+
+/* Small screens (phones in portrait or landscape): the header and filters can be taller than the screen, and in the
+   fixed-height column above they squeezed the card scroller to nothing. Here the page itself scrolls: the header and
+   filters scroll away and the scroller keeps the full visible height (dvh excludes the browser's toolbar), so
+   every card and control is reachable. */
+@media (max-width: 640px), (max-height: 500px) {
+  html, body { height: auto; min-height: 100%; }
+  .scroller {
+    flex: none;
+    height: 100vh;
+    height: 100dvh;
+  }
+}
