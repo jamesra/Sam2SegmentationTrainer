@@ -50,6 +50,7 @@ against the logs before acting on it (the `sam2trainer-startup` skill), and upda
   - RC1: a full `-Force` export from RC1_Crush's `TEM.Quantized` tileset, because the annotations were remapped to
     that mosaic. The old RC1 is set aside in `v4/_RC1_v3_mosaic` (the sync skips root folders starting with `_`).
   - RC1's `creation_rules` say `filters: Quantized`, so its fingerprint differs from the other three volumes'.
+    James kept the name v4 anyway (review q000010, 2026-12-01): a deliberate exception to the naming rule.
 - **Mirrored 2026-11-21** to `/data-local/v4` (`sync_training_data.sh -noselect -clone-from v3 v4`; hardlink clone,
   54 GB new on the WSL disk). `current` still points at v3. Ready for model v7: `data.root=/data-local/v4`.
 
