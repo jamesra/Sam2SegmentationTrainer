@@ -79,17 +79,20 @@ def is_plain_mosaic_cell(coord: TileRef) -> bool:
 
 
 @functools.lru_cache(maxsize=1024)
-def _crush_lut(crush: CrushInfo) -> NDArray[np.uint8]:
-    """The section's display table, kept because every cell of a section shares it."""
-    return display_lut(crush)
+def _crush_lut(crush: CrushInfo, downsample: int = 1) -> NDArray[np.uint8]:
+    """The display table of a section's level, kept because every cell of that level shares it."""
+    return display_lut(crush, downsample=downsample)
 
 
-def display_gray(canvas: NDArray[np.uint8], tileset: Tileset) -> NDArray[np.uint8]:
-    """The cell as Viking displays it: a crushed tileset's codes through its window and gamma; other tilesets as read."""
+def display_gray(canvas: NDArray[np.uint8], tileset: Tileset, downsample: int = 1) -> NDArray[np.uint8]:
+    """The cell as Viking displays it: a crushed tileset's codes through its window and gamma; other tilesets as read.
+
+    A coarse level with its own quantization (``CrushLevelRule``) gets its own table, so it shows the same gray as level 1.
+    """
     crush = tileset.crush
     if crush is None or not crush.is_supported:
         return canvas
-    return _crush_lut(crush)[canvas]
+    return _crush_lut(crush, downsample)[canvas]
 
 
 def _luma(data: bytes) -> Optional[NDArray[np.uint8]]:
@@ -261,7 +264,7 @@ class VikingTilesetSource:
             canvas[rows, cols] = luma[rows.start - top : rows.stop - top, cols.start - left : cols.stop - left]
 
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(self._pool, encode_capture, np.ascontiguousarray(np.flipud(display_gray(canvas, tileset))))
+        return await loop.run_in_executor(self._pool, encode_capture, np.ascontiguousarray(np.flipud(display_gray(canvas, tileset, coord.downsample))))
 
 
 def open_tile_source() -> Optional[VikingTilesetSource]:

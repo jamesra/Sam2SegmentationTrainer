@@ -312,9 +312,12 @@ class SectionTiles:
         self.downsample = downsample
         self.cache = cache
         # Quantized codes are shown through Viking's default window and gamma, so cards and segmentation tiles look as
-        # they do in Viking. Wider than 8-bit codes are left as stored, as Viking does.
+        # they do in Viking. Wider than 8-bit codes are left as stored, as Viking does. A coarse level with its own
+        # quantization (CrushLevelRule) gets the table of that level.
         crush = tileset.crush
-        self._display = display_lut(crush) if crush is not None and crush.is_supported else None
+        self._display = (
+            display_lut(crush, downsample=downsample) if crush is not None and crush.is_supported else None
+        )
 
     @property
     def has_display(self) -> bool:
