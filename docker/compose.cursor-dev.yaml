@@ -40,8 +40,9 @@ x-gallery-env: &gallery-env
   GALLERY_VIKING_URL: "${GALLERY_VIKING_URL:-viking://open?volumeName={volume}&location={id}}"
   GALLERY_ODATA_TEMPLATE: "${GALLERY_ODATA_TEMPLATE:-https://websvc.codepharm.net/{volume}/OData}"
   NORNIR_BUILDMANAGER_DIR: /opt/nornir-buildmanager
-  GALLERY_OIDC_AUTHORITY: "${GALLERY_OIDC_AUTHORITY:-https://identity.codepharm.net:5001}"
-  GALLERY_IDENTITY_API: "${GALLERY_IDENTITY_API:-https://identity.codepharm.net:6001}"
+  # Host-wide Identity URLs (host.env); no default, so an unset one stops the galleries at startup.
+  VIKING_IDENTITY_URL: "${VIKING_IDENTITY_URL:?set VIKING_IDENTITY_URL (the Identity issuer URL) in host.env}"
+  VIKING_IDENTITY_API_URL: "${VIKING_IDENTITY_API_URL:?set VIKING_IDENTITY_API_URL (the Identity WebApi URL) in host.env}"
   GALLERY_READ_PERMISSION: "${GALLERY_READ_PERMISSION:-Read}"
   GALLERY_REVIEW_PERMISSION: "${GALLERY_REVIEW_PERMISSION:-Annotate}"
   # The converter (/converter/) and gold review (/gold/) pages. Each is off when its root is empty. The roots are under the
@@ -150,8 +151,8 @@ services:
       SAM2_MODALITY: TEM
       GALLERY_PUBLIC_HTTPS_ORIGIN: "https://tem.gallery.codepharm.net"
       GALLERY_OIDC_REDIRECT_URI: "https://tem.gallery.codepharm.net/callback"
-      GALLERY_OIDC_CLIENT_ID: "${GALLERY_TEM_OIDC_CLIENT_ID:-}"
-      GALLERY_OIDC_CLIENT_SECRET: "${GALLERY_TEM_OIDC_CLIENT_SECRET:-}"
+      VIKING_GALLERY_TEM_CLIENT_ID: "${VIKING_GALLERY_TEM_CLIENT_ID:-}"
+      VIKING_GALLERY_TEM_CLIENT_SECRET: "${VIKING_GALLERY_TEM_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}"
     ports:
       - "127.0.0.1:8081:80"
     volumes:
@@ -167,8 +168,8 @@ services:
       SAM2_MODALITY: SEM
       GALLERY_PUBLIC_HTTPS_ORIGIN: "https://sem.gallery.codepharm.net"
       GALLERY_OIDC_REDIRECT_URI: "https://sem.gallery.codepharm.net/callback"
-      GALLERY_OIDC_CLIENT_ID: "${GALLERY_SEM_OIDC_CLIENT_ID:-}"
-      GALLERY_OIDC_CLIENT_SECRET: "${GALLERY_SEM_OIDC_CLIENT_SECRET:-}"
+      VIKING_GALLERY_SEM_CLIENT_ID: "${VIKING_GALLERY_SEM_CLIENT_ID:-}"
+      VIKING_GALLERY_SEM_CLIENT_SECRET: "${VIKING_GALLERY_SEM_CLIENT_SECRET:?set by stack.ps1 secrets new viking-identity}"
     ports:
       - "127.0.0.1:8082:80"
     volumes:
@@ -180,10 +181,14 @@ services:
   # TLS front door and the gallery.codepharm.net redirect. Config: gallery-router/gallery.conf. The active
   # modality file is written by run-cursor-dev.ps1 / docker-build.ps1. Host 8080 -> :80 (plain HTTP, redirects),
   # host 8442 -> :443 (the reverse proxy's stream passes SNI for all three names here).
+  # The certificate is viking-certs' ${DOCKER_CERTS_DIR}/${TLS_CERT_NAME}/ (fullchain.pem, privkey.pem), mounted at
+  # /tls; it must cover the three gallery names. viking-certs restarts this container on renewal (viking.tls-reload).
   gallery-router:
     container_name: gallery-router
     image: nginx:1.30-alpine
     restart: unless-stopped
+    labels:
+      viking.tls-reload: "true"
     depends_on:
       - annotation-gallery-tem
       - annotation-gallery-sem
@@ -199,49 +204,8 @@ services:
         source: ${SAM2_GALLERY_ROUTER_DIR:-D:/Docker/mounted-configs/sam2-trainer/gallery-router}
         target: /etc/nginx/active
         read_only: true
-      - type: volume
-        source: gallery-letsencrypt
-        target: /etc/letsencrypt
+      - type: bind
+        source: ${DOCKER_CERTS_DIR:?DOCKER_CERTS_DIR must be set (the viking-certs certificate folder)}/${TLS_CERT_NAME:?TLS_CERT_NAME must be set (host.env)}
+        target: /tls
         read_only: true
 
-  # Shared Servers/certbot image (VikingServers repo) with the gallery's own
-  # lineage and volume for gallery.codepharm.net. DNS-01 via Cloudflare, so no
-  # inbound port is needed for enrollment. After a new certificate it restarts
-  # annotation-gallery, which binds HTTPS on startup.
-  # Started only with: --profile letsencrypt
-  annotation-gallery-certbot-renewer:
-    profiles: ["letsencrypt"]
-    container_name: annotation-gallery-certbot-renewer
-    build:
-      context: ${CERTBOT_BUILD_CONTEXT:-../../VikingSlackUsersAI/VikingServers/Servers/certbot}
-      dockerfile: Dockerfile
-    image: annotation-gallery-certbot-renewer:latest
-    restart: unless-stopped
-    environment:
-      LETSENCRYPT_PRIMARY_DOMAIN: "${LETSENCRYPT_PRIMARY_DOMAIN:-gallery.codepharm.net}"
-      # One certificate for all three names; gallery-router terminates TLS. An existing lineage is not widened
-      # by this setting alone: it needs the one-time certbot --expand (README, "Gallery hostnames").
-      LETSENCRYPT_ADDITIONAL_DOMAINS: "${LETSENCRYPT_ADDITIONAL_DOMAINS:-tem.gallery.codepharm.net,sem.gallery.codepharm.net}"
-      LETSENCRYPT_EMAIL: "${LETSENCRYPT_EMAIL:-}"
-      CERTBOT_STAGING: "${CERTBOT_STAGING:-false}"
-      CERTBOT_AUTH_METHOD: "${CERTBOT_AUTH_METHOD:-dns-cloudflare}"
-      CERTBOT_RESTART_CONTAINER: gallery-router
-      CF_DNS_API_CREDENTIALS_FILE: /run/secrets/cloudflare.ini
-      CF_DNS_PROPAGATION_SECONDS: "${CF_DNS_PROPAGATION_SECONDS:-60}"
-    volumes:
-      - gallery-letsencrypt:/etc/letsencrypt
-      - gallery-certbot-lib:/var/lib/letsencrypt
-      - gallery-certbot-logs:/var/log/letsencrypt
-      - type: bind
-        source: ${CF_DNS_API_CREDENTIALS_HOST_PATH:-D:/Docker/Builds/cloudflare.ini}
-        target: /run/secrets/cloudflare.ini
-        read_only: true
-      - type: bind
-        source: ${DOCKER_SOCKET_PATH:-//var/run/docker.sock}
-        target: /var/run/docker.sock
-    entrypoint: ["bash", "/opt/identity-certbot/renew-loop.sh"]
-
-volumes:
-  gallery-letsencrypt:
-  gallery-certbot-lib:
-  gallery-certbot-logs:

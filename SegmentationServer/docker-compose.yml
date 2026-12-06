@@ -34,8 +34,8 @@ x-segmentation-build: &segmentation-build
 
 x-segmentation-common: &segmentation-common
   build: *segmentation-build
-  # VIKING_SEGMENTATION_IMAGE (older name SEGMENTATION_IMAGE) runs a published image instead.
-  image: ${VIKING_SEGMENTATION_IMAGE:-${SEGMENTATION_IMAGE:-viking-segmentation-server:latest}}
+  # VIKING_SEGMENTATION_IMAGE runs a published image instead.
+  image: ${VIKING_SEGMENTATION_IMAGE:-viking-segmentation-server:latest}
   restart: unless-stopped
   cap_add:
     - NET_BIND_SERVICE
@@ -87,18 +87,18 @@ x-segmentation-env: &segmentation-env
   SEGMENTATION_BOX_MULTIMASK: ${SEGMENTATION_BOX_MULTIMASK:-0}
   # Identity "segmentation" client: lists the annotation contexts each container is local to, so it reads their
   # tilesets itself instead of asking clients for every cell. It runs only when the client secret and
-  # SEGMENTATION_IDENTITY_SERVICE are set; otherwise every cell is left to the clients. The URLs are the
-  # host-wide VIKING_IDENTITY_URL / VIKING_IDENTITY_API_URL unless SEGMENTATION_IDENTITY_* override them.
-  IdentityServer__Endpoint: ${SEGMENTATION_IDENTITY_ENDPOINT:-${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN:-}}/}}
-  IdentityServer__ApiEndpoint: ${SEGMENTATION_IDENTITY_API_ENDPOINT:-${VIKING_IDENTITY_API_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN:-}}/webapi/}}
-  IdentityServer__ClientSecret: ${SEGMENTATION_SERVICE_CLIENT_SECRET:-}
+  # SEGMENTATION_IDENTITY_SERVICE are set; otherwise every cell is left to the clients, so the secret is optional
+  # here. It is generated once by `stack.ps1 secrets new viking-identity`. The URLs are the host-wide ones.
+  VIKING_IDENTITY_URL: ${VIKING_IDENTITY_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN:-}}/}
+  VIKING_IDENTITY_API_URL: ${VIKING_IDENTITY_API_URL:-https://${VIKING_HOSTNAME_IDENTITY:-identity.${VIKING_DOMAIN:-}}/webapi/}
+  VIKING_SEGMENTATION_CLIENT_SECRET: ${VIKING_SEGMENTATION_CLIENT_SECRET:-}
 
 services:
   # One-shot: creates the cache folders and hands them to the image's non-root user, which a
   # freshly created Linux bind mount (owned by root) would otherwise refuse. Harmless on Docker Desktop.
   segmentation-init:
     build: *segmentation-build
-    image: ${VIKING_SEGMENTATION_IMAGE:-${SEGMENTATION_IMAGE:-viking-segmentation-server:latest}}
+    image: ${VIKING_SEGMENTATION_IMAGE:-viking-segmentation-server:latest}
     user: "0"
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -118,8 +118,8 @@ services:
       # gRPC over TLS (VIKING_UPSTREAM_SEGMENTATION).
       - "${SEGMENTATION_HTTPS_PORT:-40443}:443"
       # Optional demo page (SEGMENTATION_DEMO_SITE=1), same certificate (VIKING_UPSTREAM_SEGMENTATIONDEMO).
-      # Loopback unless SEGMENTATION_DEMO_HOST_BIND=0.0.0.0 (needed when the proxy is on another host).
-      - "${SEGMENTATION_DEMO_HOST_BIND:-127.0.0.1}:${SEGMENTATION_DEMO_PORT:-40444}:8443"
+      # Published on loopback only, for a proxy on the same host.
+      - "127.0.0.1:${SEGMENTATION_DEMO_PORT:-40444}:8443"
     environment:
       <<: *segmentation-env
       SAM2_CHECKPOINT: ${SAM2_CHECKPOINT:-/models/best_TEM_model.pt}

@@ -977,29 +977,44 @@ def test_oidc_maps_identity_api_volumes() -> None:
 
     oidc = OidcIdentity(
         {
-            "GALLERY_OIDC_AUTHORITY": "https://identity.codepharm.net:5001",
-            "GALLERY_IDENTITY_API": "https://identity.codepharm.net:6001",
-            "GALLERY_OIDC_CLIENT_ID": "gallery",
+            "VIKING_IDENTITY_URL": "https://identity.example:5001",
+            "VIKING_IDENTITY_API_URL": "https://identity.example:6001",
+            "SAM2_MODALITY": "TEM",
+            "VIKING_GALLERY_TEM_CLIENT_ID": "gallery",
         },
         http_json=http_json,
     )
     principal = oidc.complete_login("code", "http://127.0.0.1:8090/callback", ["RC2"])
     assert principal.display_name == "Ada"
     assert principal.grants == {"RC2": "review"}
-    assert any("identity.codepharm.net:5001" in url for url in calls)
-    assert any("identity.codepharm.net:6001" in url for url in calls)
+    assert any("identity.example:5001" in url for url in calls)
+    assert any("identity.example:6001" in url for url in calls)
 
 
 def test_oidc_login_url_points_at_authority() -> None:
     oidc = OidcIdentity(
         {
-            "GALLERY_OIDC_AUTHORITY": "https://identity.codepharm.net:5001",
-            "GALLERY_OIDC_CLIENT_ID": "gallery",
+            "VIKING_IDENTITY_URL": "https://identity.example:5001",
+            "VIKING_IDENTITY_API_URL": "https://identity.example:6001",
+            "SAM2_MODALITY": "sem",
+            "VIKING_GALLERY_SEM_CLIENT_ID": "gallery",
         }
     )
     url = oidc.login_url("http://127.0.0.1:8090/callback", "state-1")
-    assert url.startswith("https://identity.codepharm.net:5001/connect/authorize?")
+    assert url.startswith("https://identity.example:5001/connect/authorize?")
     assert "client_id=gallery" in url
+
+
+@pytest.mark.parametrize("missing", ["VIKING_IDENTITY_URL", "VIKING_IDENTITY_API_URL", "SAM2_MODALITY"])
+def test_oidc_without_an_identity_setting_is_a_startup_error(missing: str) -> None:
+    environ = {
+        "VIKING_IDENTITY_URL": "https://identity.example:5001",
+        "VIKING_IDENTITY_API_URL": "https://identity.example:6001",
+        "SAM2_MODALITY": "TEM",
+    }
+    del environ[missing]
+    with pytest.raises(ValueError, match=missing):
+        OidcIdentity(environ)
 
 
 def test_tag_pattern_matches_structure_and_type_tags() -> None:
@@ -1356,7 +1371,7 @@ def test_logout_clears_the_cookie_and_ends_the_identity_session(
     httpd: tuple[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("GALLERY_IDENTITY_MODE", "oidc")
-    monkeypatch.setenv("GALLERY_OIDC_AUTHORITY", "https://identity.example:5001/")
+    monkeypatch.setenv("VIKING_IDENTITY_URL", "https://identity.example:5001/")
     status, headers, _body = _raw_get(httpd, "/logout")
     assert status == 302
     assert headers["location"] == "https://identity.example:5001/connect/endsession"

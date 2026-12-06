@@ -188,7 +188,7 @@ function Get-RowNetwork($Row) {
         foreach ($f in 'mac', 'ip') {
             if (-not (Get-RowValue $Row $f)) { throw "Row '$($Row.prefix)': network macvlan needs '$f' (the DHCP reservation)." }
         }
-        foreach ($v in 'SEGMENTATION_MACVLAN_PARENT', 'SEGMENTATION_LAN_SUBNET', 'SEGMENTATION_LAN_GATEWAY') {
+        foreach ($v in 'SEGMENTATION_LAN_PARENT', 'SEGMENTATION_LAN_SUBNET', 'SEGMENTATION_LAN_GATEWAY') {
             if (-not (Get-Setting $v)) { throw "Row '$($Row.prefix)': network macvlan needs $v in the run env." }
         }
     }
@@ -259,7 +259,7 @@ foreach ($r in $rows) {
         'published' {
             [void]$y.AppendLine('    ports:')
             [void]$y.AppendLine("      - `"$([int](Get-RowValue $r 'port' 0)):443`"")
-            [void]$y.AppendLine("      - `"`${SEGMENTATION_MODEL_DEMO_HOST_BIND:-127.0.0.1}:$([int](Get-RowValue $r 'port' 0) + 100):80`"")
+            [void]$y.AppendLine("      - `"127.0.0.1:$([int](Get-RowValue $r 'port' 0) + 100):80`"")
         }
         'backend' {
             $usesBackend = $true
@@ -287,7 +287,7 @@ foreach ($r in $rows | Where-Object { (Get-RowNetwork $_) -eq 'macvlan' }) {
     [void]$y.AppendLine('    environment:')
     [void]$y.AppendLine("      SEGMENTATION_LAN_IP: $($r.ip)")
     [void]$y.AppendLine('      SEGMENTATION_DHCP: ${SEGMENTATION_DHCP:-1}')
-    [void]$y.AppendLine("      SEGMENTATION_DHCP_HOSTNAME: $dhcpName")
+    [void]$y.AppendLine("      SEGMENTATION_LAN_DHCP_HOSTNAME: $dhcpName")
     [void]$y.AppendLine('    volumes:')
     [void]$y.AppendLine('      - type: bind')
     [void]$y.AppendLine('        source: ${DEPLOY_REPO_ROOT_HOST:?DEPLOY_REPO_ROOT_HOST must be set (stack.ps1 exports it)}/stacks/viking-segmentation/segmentation-net.sh')
@@ -313,7 +313,7 @@ if ($usesBackend -or $usesLan) {
         [void]$y.AppendLine('  lan:')
         [void]$y.AppendLine('    driver: macvlan')
         [void]$y.AppendLine('    driver_opts:')
-        [void]$y.AppendLine('      parent: ${SEGMENTATION_MACVLAN_PARENT}')
+        [void]$y.AppendLine('      parent: ${SEGMENTATION_LAN_PARENT}')
         [void]$y.AppendLine('    ipam:')
         [void]$y.AppendLine('      config:')
         [void]$y.AppendLine('        - subnet: ${SEGMENTATION_LAN_SUBNET}')

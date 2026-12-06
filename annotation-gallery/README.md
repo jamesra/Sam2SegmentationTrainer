@@ -8,33 +8,15 @@
 #
 # ## Ports and TLS
 #
-# - HTTP ``:80``, HTTPS ``:443`` when ``SSL_CERT_PATH`` / ``SSL_KEY_PATH`` exist.
-# - When HTTPS is bound, every cleartext request returns **301** to HTTPS
-#   (path and query preserved). Set ``GALLERY_PUBLIC_HTTPS_ORIGIN`` for the
-#   canonical public name (``https://gallery.codepharm.net``).
-# - Local compose publishes ``8080:80`` and ``127.0.0.1:8443:443``; redirect
-#   uses ``GALLERY_HTTP_PUBLIC_PORT`` / ``GALLERY_HTTPS_PUBLIC_PORT``.
-#
-# ## Let's Encrypt
-#
-# Use the shared ``Servers/certbot`` renewer (own ``gallery-letsencrypt`` volume;
-# not Identity's). Domain: ``gallery.codepharm.net``.
-#
-# 1. Copy ``config-template/docker-env-template.txt`` to
-#    ``D:\Docker\Builds\AnnotationGallery\.env`` and set ``LETSENCRYPT_EMAIL``.
-# 2. Ensure ``D:\Docker\Builds\cloudflare.ini`` exists for DNS-01.
-# 3. Run:
-#
-# ```powershell
-# D:\Docker\Builds\AnnotationGallery\rebuild-and-start.ps1   (add -NoLetsEncrypt to skip the renewer)
-# ```
-#
-# First enroll restarts ``annotation-gallery`` onto the PEMs. Smoke:
-# ``http://gallery.codepharm.net/`` → 301 → ``https://…``; renewer lineage
-# ``gallery.codepharm.net``. OIDC callback:
-# ``https://gallery.codepharm.net/callback``.
-#
-# Details: ``config-template/README.md``.
+# - Each gallery listens on plain HTTP ``:80`` on the compose network. HTTPS ``:443`` is bound only when
+#   ``SSL_CERT_PATH`` / ``SSL_KEY_PATH`` exist, which the compose stack does not set.
+# - ``gallery-router`` terminates TLS for the three gallery names with viking-certs' certificate
+#   (``${DOCKER_CERTS_DIR}/${TLS_CERT_NAME}/`` mounted at ``/tls``; the ``viking.tls-reload`` label lets
+#   viking-certs restart it on renewal). The certificate must list the gallery names.
+# - Identity: ``VIKING_IDENTITY_URL`` and ``VIKING_IDENTITY_API_URL`` (host-wide, no default: unset stops an
+#   oidc gallery at startup), and the client ``VIKING_GALLERY_<TEM|SEM>_CLIENT_ID`` / ``_CLIENT_SECRET``
+#   (the secret from ``stack.ps1 secrets new viking-identity``). OIDC callback:
+#   ``GALLERY_OIDC_REDIRECT_URI``.
 #
 # ## Card masks and Update all
 #

@@ -270,8 +270,8 @@ class VikingTilesetSource:
 def open_tile_source() -> Optional[VikingTilesetSource]:
     """The tile source the environment configures, or None (every cell is asked of the client).
 
-    Needs ``IdentityServer__Endpoint``, ``IdentityServer__ClientSecret`` and ``SEGMENTATION_IDENTITY_SERVICE``;
-    ``IdentityServer__ApiEndpoint`` and ``IdentityServer__ClientId`` are optional.
+    Needs ``VIKING_IDENTITY_URL``, ``VIKING_SEGMENTATION_CLIENT_SECRET`` and ``SEGMENTATION_IDENTITY_SERVICE``;
+    ``VIKING_IDENTITY_API_URL`` and ``VIKING_SEGMENTATION_CLIENT_ID`` are optional.
     """
     options = IdentityOptions.from_env()
     if options is None:

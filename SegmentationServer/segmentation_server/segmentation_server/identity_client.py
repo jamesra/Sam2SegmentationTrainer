@@ -67,16 +67,17 @@ class IdentityOptions:
 
     @classmethod
     def from_env(cls) -> Optional["IdentityOptions"]:
-        """The options from ``IdentityServer__*`` and ``SEGMENTATION_IDENTITY_SERVICE``, or None when any required one is unset."""
-        endpoint = os.environ.get("IdentityServer__Endpoint", "").strip()
-        secret = os.environ.get("IdentityServer__ClientSecret", "").strip()
+        """The options from ``VIKING_IDENTITY_URL``, ``VIKING_SEGMENTATION_CLIENT_SECRET`` and
+        ``SEGMENTATION_IDENTITY_SERVICE``, or None when any of the three is unset."""
+        endpoint = os.environ.get("VIKING_IDENTITY_URL", "").strip()
+        secret = os.environ.get("VIKING_SEGMENTATION_CLIENT_SECRET", "").strip()
         name = os.environ.get("SEGMENTATION_IDENTITY_SERVICE", "").strip()
         if not (endpoint and secret and name):
             return None
         return cls(
             endpoint=endpoint,
-            api_endpoint=os.environ.get("IdentityServer__ApiEndpoint", "").strip() or endpoint,
-            client_id=os.environ.get("IdentityServer__ClientId", "").strip() or DEFAULT_CLIENT_ID,
+            api_endpoint=os.environ.get("VIKING_IDENTITY_API_URL", "").strip() or endpoint,
+            client_id=os.environ.get("VIKING_SEGMENTATION_CLIENT_ID", "").strip() or DEFAULT_CLIENT_ID,
             client_secret=secret,
             service_name=name,
         )

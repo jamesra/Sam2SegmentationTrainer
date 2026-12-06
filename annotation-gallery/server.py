@@ -59,6 +59,7 @@ from identity import (
     StubIdentity,
     default_http_json,
     intersect_grants,
+    required_setting,
 )
 from refresh import (
     RefreshUnavailable,
@@ -476,7 +477,7 @@ def identity_logout_url(environ: dict[str, str] | None = None) -> str:
     mapping = environ or env_map()
     if identity_mode(mapping) != "oidc":
         return "/"
-    authority = (mapping.get("GALLERY_OIDC_AUTHORITY") or "https://identity.codepharm.net:5001").rstrip("/")
+    authority = required_setting(mapping, "VIKING_IDENTITY_URL").rstrip("/")
     return f"{authority}/connect/endsession"
 
 # Reachable without a session: health probe, the login round trip, robots.txt and the static shell assets.
@@ -1560,7 +1561,7 @@ class GalleryHandler(BaseHTTPRequestHandler):
         if not token:
             self._send_json({"error": "login required", "login": "/login"}, status=401)
             return
-        api = os.environ.get("GALLERY_IDENTITY_API") or "https://identity.codepharm.net:6001"
+        api = required_setting(env_map(), "VIKING_IDENTITY_API_URL")
         # The context the gallery works in (the annotation database's default); by name when the server names none.
         tiles = self._volume_source(volume).get("tiles")
         own_xml = str((tiles or {}).get("vikingXml") or "").strip() if isinstance(tiles, dict) else ""
@@ -2293,6 +2294,9 @@ def _https_server(host: str, port: int) -> ThreadingHTTPServer | None:
 
 def main() -> None:
     require_registry(registry_dir())
+    if identity_mode() == "oidc":
+        # Unset Identity URLs or modality stop the gallery here rather than at the first sign-in.
+        OidcIdentity(env_map())
     host =os.environ.get("GALLERY_HOST") or "0.0.0.0"
     http_port = int(os.environ.get("GALLERY_HTTP_PORT") or os.environ.get("GALLERY_PORT") or "80")
     https_port = int(os.environ.get("GALLERY_HTTPS_PORT") or "443")

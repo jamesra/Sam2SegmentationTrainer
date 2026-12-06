@@ -1,4 +1,4 @@
-"""Gallery identity: stub fixtures now, live OIDC against identity.codepharm.net later."""
+"""Gallery identity: stub fixtures, or live OIDC against the Identity server at ``VIKING_IDENTITY_URL``."""
 
 from __future__ import annotations
 
@@ -15,8 +15,19 @@ HttpJson = Callable[..., Any]
 PERMISSION_READ = "read"
 PERMISSION_REVIEW = "review"
 
-DEFAULT_OIDC_AUTHORITY = "https://identity.codepharm.net:5001"
-DEFAULT_IDENTITY_API = "https://identity.codepharm.net:6001"
+
+def required_setting(environ: dict[str, str], name: str) -> str:
+    """A setting the oidc mode cannot run without; unset is a startup error, never a built-in default."""
+    value = (environ.get(name) or "").strip()
+    if not value:
+        raise ValueError(f"{name} must be set for GALLERY_IDENTITY_MODE=oidc")
+    return value
+
+
+def client_setting_name(environ: dict[str, str], field: str) -> str:
+    """``VIKING_GALLERY_<TEM|SEM>_CLIENT_<field>``: the same name Identity issues the client under."""
+    modality = required_setting(environ, "SAM2_MODALITY").upper()
+    return f"VIKING_GALLERY_{modality}_CLIENT_{field}"
 
 
 @dataclass(frozen=True)
@@ -148,10 +159,10 @@ class OidcIdentity:
         *,
         http_json: HttpJson | None = None,
     ) -> None:
-        self.authority = (environ.get("GALLERY_OIDC_AUTHORITY") or DEFAULT_OIDC_AUTHORITY).rstrip("/")
-        self.api = (environ.get("GALLERY_IDENTITY_API") or DEFAULT_IDENTITY_API).rstrip("/")
-        self.client_id = environ.get("GALLERY_OIDC_CLIENT_ID") or ""
-        self.client_secret = environ.get("GALLERY_OIDC_CLIENT_SECRET") or ""
+        self.authority = required_setting(environ, "VIKING_IDENTITY_URL").rstrip("/")
+        self.api = required_setting(environ, "VIKING_IDENTITY_API_URL").rstrip("/")
+        self.client_id = environ.get(client_setting_name(environ, "ID")) or ""
+        self.client_secret = environ.get(client_setting_name(environ, "SECRET")) or ""
         # Viking.Annotation is the Permissions API's scope: without it the API treats the token as inactive (401).
         self.scope = environ.get("GALLERY_OIDC_SCOPE") or "openid profile Viking.Annotation"
         self.authorize_path = environ.get("GALLERY_OIDC_AUTHORIZE_PATH") or "/connect/authorize"
