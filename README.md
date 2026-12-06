@@ -324,8 +324,8 @@ sam2-em-export-serve \
 # a prompt.* value differs from the annotation_crops.prompt_encoding constants the server implements.
 ```
 
-**Do not serve a v4 model with a segmentation server that builds `mask_input` the old way.** The server in the Viking
-repo (`Servers/SegmentationServer`) reads the model manifest and builds `mask_input` with
+**Do not serve a v4 model with a segmentation server that builds `mask_input` the old way.** The segmentation server
+(`SegmentationServer/` in this repo, moved from Viking's `Servers/SegmentationServer` on 2026-11-20) reads the model manifest and builds `mask_input` with
 `prompt_encoders/v6.py` and the constants in the exported file when the manifest names
 `edge-confidence-v6`; an older build does not. The mask network was trained on edge-confidence canvases (a seed at +10 times the
 edge confidence, a mask to correct at +3, other annotations at -10, area-averaged to 256 x 256), not on the mask

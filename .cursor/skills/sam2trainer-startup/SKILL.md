@@ -71,7 +71,7 @@ The specs and the code are the source of truth. Session summaries are not.
   --split v5 --root /data-local/<set> --set eval.val_prompts=[...]`. An evaluation needs the GPU, so pause
   training first (ask).
 - **Model selection** uses a 10% validation subset. Noise floors: core recall 0.004, IoU 0.006, spill 0.006,
-  merge rate 0.002, fragmentation 0.012. Patience is 3.
+  merge rate 0.002, fragmentation 0.012. Patience is 2 (`training.early_stopping_patience`).
 - **GPU sharing.** Training, the segmentation server and the Viking client share one 23 GB GPU. When it is
   oversubscribed, a training step slows from about 0.3 s to 20 s or more, and tile embedding slows from 0.5 s
   to about 30 s. Check `nvidia-smi` before blaming code.
