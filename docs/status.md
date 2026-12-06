@@ -68,6 +68,18 @@ against the logs before acting on it (the `sam2trainer-startup` skill), and upda
   (`tile_source.py`), it stretches the raw codes per cell from the 1st to the 99th percentile. The exporter uses Viking's
   display window and gamma instead.
 
+## Settings pass #133 (2026-12-05)
+
+- One name per setting, no old names kept: Sam2Trainer `27795d0`, Viking dev `e614a291`, connectomes-deploy `da518f6`
+  (held until the rollout). Names: `settings-names-final-2026-12-05.md` in VikingSlackUsersAI, Automatic
+  Improvement Reports/Server.
+- Not redeployed. The rollout order is planned by the Dispatcher with Viking Server.
+- Workstation rollout step 1 done: the new names are added next to the old ones in `D:\Docker\Run\sam2-dev\.env`,
+  `docker\.env` and the legacy `D:\Docker\Builds\SegmentationServer` files.
+- `DOCKER_CERTS_DIR` / `TLS_CERT_NAME` there are placeholders (`D:/Docker/Certs`, `gallery.codepharm.net`) until James
+  decides the certificate question. Don't recreate `gallery-router` before a viking-certs certificate covering
+  tem./sem./gallery.codepharm.net exists there: the old `gallery-letsencrypt` volume is no longer mounted.
+
 ## Data (Nornir notes as of 2026-10-26; recheck)
 
 - **Truncated `shapes.jsonl`.** The TEM v3 RC1 and RPC1 files stop at z 282 and z 742. In all, 2,652 and
