@@ -151,7 +151,7 @@ HEALTHCHECK --interval=30s --timeout=15s --start-period=600s --retries=3 \
 # Links the GHCR package (nornir-docker/docker-push.ps1 -Images segmentation) to this repo.
 # SOURCE_REVISION: the Sam2Trainer commit (Viking commits before the move on 2026-11-20), passed by the compose build (STACK_SOURCE_REVISION from stack.ps1).
 ARG SOURCE_REVISION=
-LABEL org.opencontainers.image.source="https://github.com/jamesra/Viking" \
+LABEL org.opencontainers.image.source="https://github.com/jamesra/Sam2SegmentationTrainer" \
       org.opencontainers.image.title="viking-segmentation-server" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 
