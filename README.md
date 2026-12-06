@@ -364,7 +364,7 @@ pip show sam2-segmentation-trainer
 - Sign-in: `GALLERY_IDENTITY_MODE=oidc` (default). Anonymous visitors are sent to Identity Server. Register one OIDC client per host
   (redirect `https://<tem|sem>.gallery.codepharm.net/callback`). The galleries read `VIKING_IDENTITY_URL` and
   `VIKING_IDENTITY_API_URL` (no default: unset stops them at startup) and `VIKING_GALLERY_TEM_CLIENT_ID/_SECRET`,
-  `VIKING_GALLERY_SEM_CLIENT_ID/_SECRET` (secrets from `stack.ps1 secrets new viking-identity`). Read permission on a volume's annotation database lets a user view
+  `VIKING_GALLERY_SEM_CLIENT_ID/_SECRET` (set in `docker/.env`; the secrets are copied by hand from the Identity host's `secrets.env`). Read permission on a volume's annotation database lets a user view
   it; the permission named by `GALLERY_REVIEW_PERMISSION` (default `Annotate`) allows refresh, accept, reject and the other writes.
 - Grants are matched by annotation database name (`annotationDb` in `source.json`; else the OData URL's `<db>`; else the folder name),
   because SEM folders are not named after their database. `scripts/NAS/backfill-annotation-db [--write]` adds the field to

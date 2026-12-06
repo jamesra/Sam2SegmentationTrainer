@@ -15,7 +15,7 @@
 #   viking-certs restart it on renewal). The certificate must list the gallery names.
 # - Identity: ``VIKING_IDENTITY_URL`` and ``VIKING_IDENTITY_API_URL`` (host-wide, no default: unset stops an
 #   oidc gallery at startup), and the client ``VIKING_GALLERY_<TEM|SEM>_CLIENT_ID`` / ``_CLIENT_SECRET``
-#   (the secret from ``stack.ps1 secrets new viking-identity``). OIDC callback:
+#   (in ``docker/.env``, the secret copied from the Identity host's ``secrets.env``). OIDC callback:
 #   ``GALLERY_OIDC_REDIRECT_URI``.
 #
 # ## Card masks and Update all
