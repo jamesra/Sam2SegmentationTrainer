@@ -359,8 +359,10 @@ pip show sam2-segmentation-trainer
   TEM gallery 127.0.0.1:8081, SEM gallery 127.0.0.1:8082 (loopback only: the galleries can write, so they are not
   published on plain HTTP). The reverse proxy's stream map sends all three names to 8442; plain HTTP for the tem. and sem.
   names is a redirect in the proxy's `custom/http.conf`.
-- The certificate is viking-certs' `${DOCKER_CERTS_DIR}/${TLS_CERT_NAME}/`, mounted read-only at `/tls` in `gallery-router`;
-  it must list all three names. viking-certs restarts the router after a renewal (label `viking.tls-reload`).
+- One certificate (lineage `gallery.codepharm.net`, SANs for all three names) from `annotation-gallery-certbot-renewer`, which restarts
+  `gallery-router` after a renewal. The renewer only requests extra names for a new lineage. To widen an existing one, run once:
+  `docker exec annotation-gallery-certbot-renewer certbot certonly --non-interactive --agree-tos --dns-cloudflare --dns-cloudflare-credentials /tmp/cloudflare.ini --cert-name gallery.codepharm.net -d gallery.codepharm.net -d tem.gallery.codepharm.net -d sem.gallery.codepharm.net --expand --email <address>`.
+  The move to viking-certs (settings pass #133) is held until the workstation has a viking-certs certificate for these names.
 - Sign-in: `GALLERY_IDENTITY_MODE=oidc` (default). Anonymous visitors are sent to Identity Server. Register one OIDC client per host
   (redirect `https://<tem|sem>.gallery.codepharm.net/callback`). The galleries read `VIKING_IDENTITY_URL` and
   `VIKING_IDENTITY_API_URL` (no default: unset stops them at startup) and `VIKING_GALLERY_TEM_CLIENT_ID/_SECRET`,

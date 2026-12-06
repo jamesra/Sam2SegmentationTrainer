@@ -10,9 +10,9 @@
 #
 # - Each gallery listens on plain HTTP ``:80`` on the compose network. HTTPS ``:443`` is bound only when
 #   ``SSL_CERT_PATH`` / ``SSL_KEY_PATH`` exist, which the compose stack does not set.
-# - ``gallery-router`` terminates TLS for the three gallery names with viking-certs' certificate
-#   (``${DOCKER_CERTS_DIR}/${TLS_CERT_NAME}/`` mounted at ``/tls``; the ``viking.tls-reload`` label lets
-#   viking-certs restart it on renewal). The certificate must list the gallery names.
+# - ``gallery-router`` terminates TLS for the three gallery names with the ``gallery-letsencrypt`` certificate
+#   that ``annotation-gallery-certbot-renewer`` (compose profile ``letsencrypt``) renews; the renewer restarts
+#   the router. The move to viking-certs is held until the workstation has a viking-certs certificate.
 # - Identity: ``VIKING_IDENTITY_URL`` and ``VIKING_IDENTITY_API_URL`` (host-wide, no default: unset stops an
 #   oidc gallery at startup), and the client ``VIKING_GALLERY_<TEM|SEM>_CLIENT_ID`` / ``_CLIENT_SECRET``
 #   (in ``docker/.env``, the secret copied from the Identity host's ``secrets.env``). OIDC callback:

@@ -76,9 +76,14 @@ against the logs before acting on it (the `sam2trainer-startup` skill), and upda
 - Not redeployed. The rollout order is planned by the Dispatcher with Viking Server.
 - Workstation rollout step 1 done: the new names are added next to the old ones in `D:\Docker\Run\sam2-dev\.env`,
   `docker\.env` and the legacy `D:\Docker\Builds\SegmentationServer` files.
-- `DOCKER_CERTS_DIR` / `TLS_CERT_NAME` there are placeholders (`D:/Docker/Certs`, `gallery.codepharm.net`) until James
-  decides the certificate question. Don't recreate `gallery-router` before a viking-certs certificate covering
-  tem./sem./gallery.codepharm.net exists there: the old `gallery-letsencrypt` volume is no longer mounted.
+- The gallery certificate move to viking-certs was reverted on 2026-12-06. `gallery.conf` is bind-mounted, so the
+  running `gallery-router` read the new `/tls` path from 27795d0 and crash-looped from 13:17 UTC; the gallery was down
+  until about 23:38 UTC. `gallery-router` is back on the `gallery-letsencrypt` volume and
+  `annotation-gallery-certbot-renewer`. Redo the move as one rollout step, once viking-certs runs on the workstation
+  with a certificate for gallery., tem.gallery. and sem.gallery.codepharm.net: change the conf, the compose mount and
+  the docs together, then recreate the router. The viking-certs defaults name the galleries
+  `gallery-tem.`/`gallery-sem.<domain>`, not the live names. `DOCKER_CERTS_DIR` / `TLS_CERT_NAME` in the env files are
+  unused until then.
 
 ## Data (Nornir notes as of 2026-10-26; recheck)
 

@@ -181,14 +181,10 @@ services:
   # TLS front door and the gallery.codepharm.net redirect. Config: gallery-router/gallery.conf. The active
   # modality file is written by run-cursor-dev.ps1 / docker-build.ps1. Host 8080 -> :80 (plain HTTP, redirects),
   # host 8442 -> :443 (the reverse proxy's stream passes SNI for all three names here).
-  # The certificate is viking-certs' ${DOCKER_CERTS_DIR}/${TLS_CERT_NAME}/ (fullchain.pem, privkey.pem), mounted at
-  # /tls; it must cover the three gallery names. viking-certs restarts this container on renewal (viking.tls-reload).
   gallery-router:
     container_name: gallery-router
     image: nginx:1.30-alpine
     restart: unless-stopped
-    labels:
-      viking.tls-reload: "true"
     depends_on:
       - annotation-gallery-tem
       - annotation-gallery-sem
@@ -204,8 +200,49 @@ services:
         source: ${SAM2_GALLERY_ROUTER_DIR:-D:/Docker/mounted-configs/sam2-trainer/gallery-router}
         target: /etc/nginx/active
         read_only: true
-      - type: bind
-        source: ${DOCKER_CERTS_DIR:?DOCKER_CERTS_DIR must be set (the viking-certs certificate folder)}/${TLS_CERT_NAME:?TLS_CERT_NAME must be set (host.env)}
-        target: /tls
+      - type: volume
+        source: gallery-letsencrypt
+        target: /etc/letsencrypt
         read_only: true
 
+  # Shared Servers/certbot image (VikingServers repo) with the gallery's own
+  # lineage and volume for gallery.codepharm.net. DNS-01 via Cloudflare, so no
+  # inbound port is needed for enrollment. After a new certificate it restarts
+  # annotation-gallery, which binds HTTPS on startup.
+  # Started only with: --profile letsencrypt
+  annotation-gallery-certbot-renewer:
+    profiles: ["letsencrypt"]
+    container_name: annotation-gallery-certbot-renewer
+    build:
+      context: ${CERTBOT_BUILD_CONTEXT:-../../VikingSlackUsersAI/VikingServers/Servers/certbot}
+      dockerfile: Dockerfile
+    image: annotation-gallery-certbot-renewer:latest
+    restart: unless-stopped
+    environment:
+      LETSENCRYPT_PRIMARY_DOMAIN: "${LETSENCRYPT_PRIMARY_DOMAIN:-gallery.codepharm.net}"
+      # One certificate for all three names; gallery-router terminates TLS. An existing lineage is not widened
+      # by this setting alone: it needs the one-time certbot --expand (README, "Gallery hostnames").
+      LETSENCRYPT_ADDITIONAL_DOMAINS: "${LETSENCRYPT_ADDITIONAL_DOMAINS:-tem.gallery.codepharm.net,sem.gallery.codepharm.net}"
+      LETSENCRYPT_EMAIL: "${LETSENCRYPT_EMAIL:-}"
+      CERTBOT_STAGING: "${CERTBOT_STAGING:-false}"
+      CERTBOT_AUTH_METHOD: "${CERTBOT_AUTH_METHOD:-dns-cloudflare}"
+      CERTBOT_RESTART_CONTAINER: gallery-router
+      CF_DNS_API_CREDENTIALS_FILE: /run/secrets/cloudflare.ini
+      CF_DNS_PROPAGATION_SECONDS: "${CF_DNS_PROPAGATION_SECONDS:-60}"
+    volumes:
+      - gallery-letsencrypt:/etc/letsencrypt
+      - gallery-certbot-lib:/var/lib/letsencrypt
+      - gallery-certbot-logs:/var/log/letsencrypt
+      - type: bind
+        source: ${CF_DNS_API_CREDENTIALS_HOST_PATH:-D:/Docker/Builds/cloudflare.ini}
+        target: /run/secrets/cloudflare.ini
+        read_only: true
+      - type: bind
+        source: ${DOCKER_SOCKET_PATH:-//var/run/docker.sock}
+        target: /var/run/docker.sock
+    entrypoint: ["bash", "/opt/identity-certbot/renew-loop.sh"]
+
+volumes:
+  gallery-letsencrypt:
+  gallery-certbot-lib:
+  gallery-certbot-logs:
