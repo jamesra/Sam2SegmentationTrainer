@@ -185,6 +185,24 @@ def test_a_file_from_before_compression_gains_the_column_and_reads_its_rows(tmp_
     assert ResultStore(tmp_path).lookup("RC1", key, 0.0).response == b"old raw answer"
 
 
+def test_requests_opening_an_old_file_at_once_migrate_it_once(tmp_path: Path) -> None:
+    """Several threads of one server, and several servers sharing the file, open it just after a start."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    key = _key(_request())
+    ResultStore(tmp_path).store("RC1", key, b"answer", 0.0)
+    with sqlite3.connect(tmp_path / "RC1.sqlite") as connection:
+        connection.execute("UPDATE segmentation SET response=?", (b"old raw answer",))
+        connection.execute("ALTER TABLE segmentation DROP COLUMN compressed")
+    shared = ResultStore(tmp_path)
+    stores = [shared] * 8 + [ResultStore(tmp_path) for _ in range(8)]
+
+    with ThreadPoolExecutor(max_workers=len(stores)) as pool:
+        answers = list(pool.map(lambda store: store.lookup("RC1", key, 0.0), stores))
+
+    assert [answer.response for answer in answers] == [b"old raw answer"] * len(stores)
+
+
 @pytest.mark.parametrize(
     "env, expected",
     [({}, 16 * 1024**3), ({"SEGMENTATION_RESULTS_MAX_BYTES": "0"}, 0), ({"SEGMENTATION_RESULTS_MAX_BYTES": "1000"}, 1000)],

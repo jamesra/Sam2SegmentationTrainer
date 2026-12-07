@@ -333,6 +333,7 @@ class ResultStore:
     _max_bytes: int
     _max_age_ticks: int
     _lock: threading.Lock
+    _open_lock: threading.Lock
     _ready: Dict[str, Path]
     _last_evict: Dict[str, float]
 
@@ -348,6 +349,7 @@ class ResultStore:
         self._max_bytes = max(0, int(max_bytes))
         self._max_age_ticks = int(max(0.0, float(max_age_days)) * 86_400 * 10_000_000)
         self._lock = threading.Lock()
+        self._open_lock = threading.Lock()
         self._ready = {}
         self._last_evict = {}
 
@@ -356,14 +358,24 @@ class ResultStore:
             path = self._ready.get(volume)
             if path is not None:
                 return path
-        name = _VOLUME_FILE.sub("_", volume) or "_"
-        path = self._root / f"{name}.sqlite"
-        with self._connect(path) as connection:
-            connection.executescript(_SCHEMA)
-            self._migrate(connection)
-        with self._lock:
-            self._ready[volume] = path
-        return path
+        # One thread opens a volume's file at a time, and the migration runs in a write transaction (BEGIN IMMEDIATE),
+        # so a second thread or another model container sharing the file waits and then finds the columns already
+        # added. Checked and altered without either, two requests just after a start both added the same column
+        # ("duplicate column name").
+        with self._open_lock:
+            with self._lock:
+                path = self._ready.get(volume)
+                if path is not None:
+                    return path
+            name = _VOLUME_FILE.sub("_", volume) or "_"
+            path = self._root / f"{name}.sqlite"
+            with self._connect(path) as connection:
+                connection.executescript(_SCHEMA)
+                connection.execute("BEGIN IMMEDIATE")
+                self._migrate(connection)
+            with self._lock:
+                self._ready[volume] = path
+            return path
 
     @staticmethod
     def _migrate(connection: sqlite3.Connection) -> None:
