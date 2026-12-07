@@ -9,7 +9,11 @@ against the logs before acting on it (the `sam2trainer-startup` skill), and upda
   - Finished 2026-10-31: early stopping at epoch 10.
   - Best epoch 7 (model v5.7): core recall 0.9732, IoU 0.8943, spill 0.026, merge rate 0.000, fragmentation 0.042.
   - Run directory: `/storage4/Sam2Trainer/runs/sam2_em_v5`; log at `/outputs/sam2_em_v5/train.log`.
-- **Trainer container:** `sam2-trainer-cursor-dev-1` exited (code 255) about 2026-11-02. Nothing is training.
+- **Trainer container:** `sam2-trainer-cursor-dev-1` running again since 2026-12-07 (TEM), for the card scorer.
+  Nothing is training.
+- **Card scorer** (James, 2026-12-07, q001087: v5): `card_scores --checkpoint best:sam2_em_v5 --serve` runs in that
+  container on the CPU, serving the gallery's re-score queue for RC1, RC2, RPC1 and RPC2. Log and relaunch command:
+  `/outputs/_card_scorer/score.log`, `restart.txt`. It doesn't survive a container restart.
 - **Next run: model v7** (James, 2026-11-20). Not started. There is no model v6: the model number was moved up to
   match its prompt encoding, `edge-confidence-v7`.
   - Depth-relative seed trust, carried circles and polygons, oversize augmentation, `circle_pull_through` retired.
