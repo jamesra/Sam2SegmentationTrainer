@@ -31,8 +31,7 @@
 # annotation_crops.sqlite (saved before the copy and merged back after).
 #
 # Env:
-#   TRAINING_DATA_SRC=/mnt/d/TrainingData   (e.g. /mnt/y/SAM2TrainingData with the NAS
-#                                            share CIFS-mounted at /mnt/y; see
+#   TRAINING_DATA_SRC=/mnt/y/SAM2TrainingData (the NAS share CIFS-mounted at /mnt/y; see
 #                                            scripts/WSL/wsl-training.README).
 #                                            Versions are read from $TRAINING_DATA_SRC/$MODALITY
 #                                            when that folder exists; TEM falls back to the
@@ -59,7 +58,7 @@ find_trainer_repo >/dev/null || exit 1
 
 MODALITY="${MODALITY:-TEM}"
 check_modality "$MODALITY" || exit 2
-TRAINING_DATA_SRC="$(resolve_training_src "${TRAINING_DATA_SRC:-/mnt/d/TrainingData}" "$MODALITY")" || exit 1
+TRAINING_DATA_SRC="$(resolve_training_src "${TRAINING_DATA_SRC:-/mnt/y/SAM2TrainingData}" "$MODALITY")" || exit 1
 SAM2_TRAINING_DEST="$(resolve_training_dest "$MODALITY")"
 echo "${MODALITY}: ${TRAINING_DATA_SRC} -> ${SAM2_TRAINING_DEST}"
 

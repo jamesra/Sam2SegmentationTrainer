@@ -413,8 +413,8 @@ val:
   # A merge (the checkpoint-selecting rate) needs the prediction to cover this many px of one neighbor's visible core,
   # as well as 5% of it. A stray blob into a neighbor clipped by the tile edge is not a merge.
   merge_min_px: 500
-  # Checkpoint gate. Among epochs whose pooled core recall on the primary prompt is at least this, best_model.pt
-  # is the one with the lowest merge rate (spill breaks ties); if none reaches it, the highest core recall.
+  # Reported each epoch (pooled core recall on the primary prompt against this target); not a checkpoint gate. The
+  # noise-floor rule under training.early_stopping_floors picks best_model.pt.
   core_recall_target: 0.975
 
 hydra:

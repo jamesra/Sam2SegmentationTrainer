@@ -104,7 +104,7 @@ This is **not** Pascal VOC (`JPEGImages` / `Annotations` / `ImageSets`). Do not 
 
 ## Local version mirrors
 
-On the WSL host, `~/sam2-training` (TEM) or `~/sam2-training-sem` (SEM, via the `sem-` scripts) is mounted at `/data-local`, whichever `-Modality` you launch with. Source trees live under `/mnt/d/TrainingData/<ver>` (`v1`, `v1b`, `v2`, …). Sync from that host, not inside the container:
+On the WSL host, `~/sam2-training` (TEM) or `~/sam2-training-sem` (SEM, via the `sem-` scripts) is mounted at `/data-local`, whichever `-Modality` you launch with. Source trees are the NAS sets, `/mnt/y/SAM2TrainingData/<TEM|SEM>/<set>` (`v3`, `v4`, …; `TRAINING_DATA_SRC`). Sync from that host, not inside the container:
 
 ```bash
 # Mirror the highest source version and point current at it.

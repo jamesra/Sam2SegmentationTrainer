@@ -144,7 +144,7 @@ What to check afterwards
   #   kept reject list <VOL>: N location(s), M mask(s) moved
 
 If `current` changed, restart the gallery container so it re-reads the catalog:
-  docker restart sam2-trainer-annotation-gallery-1
+  docker restart sam2-trainer-annotation-gallery-tem-1   (or -sem-1 for SEM)
 
 Problems
 --------

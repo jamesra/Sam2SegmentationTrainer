@@ -32,7 +32,7 @@ check_modality() {
 
 # Print the NAS source tree: $1 = TRAINING_DATA_SRC, $2 = modality. The NAS keeps
 # SAM2TrainingData/TEM/<ver> and SAM2TrainingData/SEM/<ver>. TEM falls back to $1 itself
-# for the old layout (SAM2TrainingData/<ver>, or a local /mnt/d/TrainingData).
+# for the old layout (SAM2TrainingData/<ver>).
 resolve_training_src() {
   local base="$1" modality="$2"
   if [[ -d "$base/$modality" ]]; then
