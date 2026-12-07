@@ -197,6 +197,13 @@ function Get-RowNetwork($Row) {
     return $n
 }
 
+# A published row needs its own port; without one the proxy map and the compose ports would say 0.
+foreach ($r in $rows) {
+    if ((Get-RowNetwork $r) -eq 'published' -and [int](Get-RowValue $r 'port' 0) -le 0) {
+        throw "Row '$($r.prefix)' is published but has no port. Give it a free host port in models.json (each row its own)."
+    }
+}
+
 foreach ($r in $rows) {
     $relative = ([string]$r.model) -replace '\\', '/'
     if ($relative -match ':' -or $relative.StartsWith('/') -or $relative -match '//' -or $relative -match '(^|/)\.{1,2}(/|$)') {
