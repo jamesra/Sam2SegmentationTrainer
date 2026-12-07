@@ -425,10 +425,10 @@ else {
     if ($mapDir) {
         $null = New-Item -ItemType Directory -Force -Path $mapDir
         Write-Utf8 (Join-Path $mapDir 'segmentation.map') $map.ToString()
-        Write-Host "Wrote the proxy map to $mapDir. Restart viking-proxy to load it."
+        Write-Host "Wrote the proxy map to $mapDir. Load it with a reload, not a restart (a bad line in a restart takes every name down): stack.ps1 viking-proxy exec -- nginx -t, then stack.ps1 viking-proxy exec -- nginx -s reload."
     }
     else {
-        Write-Host "Proxy map: $MapPath. On the proxy host, put it in viking-proxy's models.d folder as segmentation.map and restart viking-proxy."
+        Write-Host "Proxy map: $MapPath. On the proxy host, put it in viking-proxy's models.d folder as segmentation.map, then check and reload it there: stack.ps1 viking-proxy exec -- nginx -t, then stack.ps1 viking-proxy exec -- nginx -s reload."
     }
     if ($namesDir) {
         $null = New-Item -ItemType Directory -Force -Path $namesDir
