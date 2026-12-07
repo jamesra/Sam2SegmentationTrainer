@@ -66,9 +66,9 @@ Both scripts require `-Modality TEM|SEM` and pass `--env-file docker/.env --env-
 & D:\src\git\Sam2Trainer\docker\run-cursor-dev.ps1 -Modality SEM
 # Rebuild the image and recreate a running cursor-dev onto it:
 & D:\Docker\Builds\sam2-trainer\rebuild-and-start.ps1 SEM      # or -SkipRecreate to only build
-# The gallery shares /data-local; after switching modality recreate it (the script prints the command):
-docker compose --env-file docker\.env --env-file D:\Docker\Run\sam2-dev\SEM.env -f docker\compose.cursor-dev.yaml up -d annotation-gallery-tem annotation-gallery-sem gallery-router
 ```
+The TEM and SEM galleries each mount their own mirror (`SAM2_LOCAL_DATA_HOST_TEM` / `_SEM`), so switching the trainer's
+modality leaves them running; the script only points `gallery.codepharm.net` at the new modality.
 
 **Dev Container ("Reopen in Container").** Cursor starts Compose with `docker/.env` only, so it cannot pick a modality; the Compose file then stops with the "set SAM2_MODALITY via TEM.env or SEM.env" error. Start the container with `run-cursor-dev.ps1 -Modality ...` (or Compose with both `--env-file`s) and use **Attach to Running Container**. `COMPOSE_ENV_FILES` would do it, but Compose only reads it from the process environment (not from `.env`), and setting it globally would also change the default `.env` of every other Compose project on the machine.
 
@@ -281,7 +281,8 @@ sam2-em-train -benchmark model.activation_checkpointing=true model.activation_ch
 # Live progress is also published to the Nornir build dashboard when its Mosquitto
 # broker is up (nornir-docker/start-dashboard.ps1). The container uses
 # NORNIR_MQTT_HOST=host.docker.internal and NORNIR_MQTT_PORT=1883. Open
-# http://127.0.0.1:8087. Each run_name (sam2_em_vN) is one dashboard row:
+# http://127.0.0.1 (port 80 by default; NORNIR_DASHBOARD_HOST_PORT moves it, e.g. 8087 on the
+# workstation). Each run_name (sam2_em_vN) is one dashboard row:
 # epoch and step bars, loss and learning rate on the step bar, val IoU in the log.
 # Ctrl+C is status stopped. NORNIR_MQTT_ENABLE=0 leaves progress on the console.
 
