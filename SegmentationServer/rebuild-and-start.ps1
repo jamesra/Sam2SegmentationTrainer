@@ -21,7 +21,10 @@
       prefix                 DNS label; the service is segmentation-<prefix>
       model                  weights file in the models folder, or a path below it (v5/serve_epoch4.pt);
                              <stem>.model.json beside it is served with it
-      port                   host port when the server is published (default: next free from 40445)
+      port                   host port when the server is published (default: next free from 40445, when
+                             this script adds the row; a row written by hand must set it). The model's demo
+                             page is also published, on 127.0.0.1:<port+100> only: a local debugging port
+                             that viking-proxy does not route.
       hostname               full host name (default <prefix>.segmentation.<VIKING_DOMAIN>: two labels, so
                              the certificate needs *.segmentation.<VIKING_DOMAIN> or each name listed)
       network                how the proxy reaches it: backend | published | macvlan
