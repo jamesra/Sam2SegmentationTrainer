@@ -29,6 +29,7 @@ sam2-em-eval = "sam2_segmentation_trainer.evaluate:main"
 sam2-em-infer = "sam2_segmentation_trainer.infer:main"
 sam2-em-export-serve = "sam2_segmentation_trainer.export_serve:main"
 sam2-em-valsets = "sam2_segmentation_trainer.valsets:main"
+sam2-em-score-cards = "sam2_segmentation_trainer.card_scores:main"
 
 [build-system]
 requires = ["setuptools>=69"]
