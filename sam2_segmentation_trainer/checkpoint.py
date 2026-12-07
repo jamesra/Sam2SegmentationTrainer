@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +28,25 @@ def _fsync_file(path: Path) -> None:
         os.close(fd)
 
 
+SAVE_RETRY_DELAYS_SECONDS = (10.0, 30.0, 90.0)
+"""Waits between save attempts after an OSError: a CIFS share (/storage4) that drops for a minute or two should not
+end a run. A failed attempt leaves the previous good file in place (as the file or its .bak)."""
+
+
 def atomic_torch_save(obj: Any, path: Path | str) -> None:
+    """:func:`_atomic_torch_save_once`, retried after an OSError; the last error is raised."""
+    for delay in (*SAVE_RETRY_DELAYS_SECONDS, None):
+        try:
+            _atomic_torch_save_once(obj, path)
+            return
+        except OSError as error:
+            if delay is None:
+                raise
+            print(f"CHECKPOINT SAVE FAILED: {path}: {error}; retrying in {delay:.0f} s", file=sys.stderr, flush=True)
+            time.sleep(delay)
+
+
+def _atomic_torch_save_once(obj: Any, path: Path | str) -> None:
     """Write via .tmp, keep previous good file as .bak, then replace.
 
     Prefer a CIFS or Linux filesystem for large checkpoints. On Windows bind

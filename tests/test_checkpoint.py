@@ -35,6 +35,35 @@ class AtomicCheckpointTests(unittest.TestCase):
             torch.save({"v": 99}, tmp_path(path))
             self.assertIsNone(load_latest_checkpoint(path))
 
+    def test_a_share_outage_during_a_save_is_retried_and_keeps_the_previous_file(self) -> None:
+        from unittest import mock
+
+        import sam2_segmentation_trainer.checkpoint as checkpoint
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "last.pt"
+            atomic_torch_save({"v": 1}, path)
+            real_save = torch.save
+            calls = {"n": 0}
+
+            def flaky_save(obj, target):
+                calls["n"] += 1
+                if calls["n"] <= 2:
+                    raise OSError(112, "Host is down")
+                return real_save(obj, target)
+
+            with mock.patch.object(checkpoint.torch, "save", flaky_save), \
+                    mock.patch.object(checkpoint.time, "sleep") as sleep:
+                atomic_torch_save({"v": 2}, path)
+            self.assertEqual(load_latest_checkpoint(path)["v"], 2)
+            self.assertEqual(sleep.call_count, 2)
+
+            with mock.patch.object(checkpoint.torch, "save", side_effect=OSError(112, "Host is down")), \
+                    mock.patch.object(checkpoint.time, "sleep"):
+                with self.assertRaises(OSError):
+                    atomic_torch_save({"v": 3}, path)
+            self.assertEqual(load_latest_checkpoint(path)["v"], 2)
+
     def test_missing_returns_none(self) -> None:
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "last.pt"

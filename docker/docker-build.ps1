@@ -133,10 +133,15 @@ function Invoke-Sam2CursorDevRecreate {
     # Compose arguments from the repo files, as Reopen in Container would use them.
     $defaultArgs = @('compose', '-p', 'sam2-trainer', '--project-directory', $DockerDir,
         '-f', (Join-Path $DockerDir 'compose.cursor-dev.yaml'))
-    foreach ($rel in @('Run\sam2-dev\compose.net-mounts.override.yaml', 'Run\nornir-dev\compose.net-mounts.override.yaml')) {
-        $override = Join-Path $userRoot $rel
-        if (Test-Path -LiteralPath $override) { $defaultArgs += @('-f', $override); break }
+    # Without the override /storage4 is not mounted and checkpoints land in the container's own layer, lost on
+    # recreate: refuse, as run-cursor-dev.ps1 does.
+    $netMounts = @('Run\sam2-dev\compose.net-mounts.override.yaml', 'Run\nornir-dev\compose.net-mounts.override.yaml') |
+        ForEach-Object { Join-Path $userRoot $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $netMounts) {
+        throw "Missing compose.net-mounts.override.yaml under $userRoot\Run\sam2-dev (preferred) or Run\nornir-dev; " +
+            "without it /storage4 is not mounted. Copy docker\example.compose.net-mounts.override.yaml there."
     }
+    $defaultArgs += @('-f', $netMounts)
     if (Test-Path -LiteralPath $sharedEnv) { $defaultArgs += @('--env-file', $sharedEnv) }
     $defaultArgs += @('--env-file', $modalityEnv)
 
