@@ -5,7 +5,8 @@ the answer; the client keeps no cache of its own. The key is exact equality on:
 
 - the locations, sorted ascending, with their LastModified ticks (:func:`location_key`): one location is its plain id,
   a merged group is ``h:`` and a hash. An edit to any member changes the key, so the next request segments anew;
-- the model version, this server's version, and the grid's space, transform, channel and downsample;
+- the model version, the results version (:data:`RESULTS_VERSION`, in the ``server_version`` column), and the grid's
+  space, transform, channel and downsample;
 - the context (:func:`context_hash`): the neighbours sorted ascending with their LastModified, so an edited, added or
   removed neighbour misses;
 - the prompt (:func:`prompt_hash`), so a polygon prompted with its inscribed seed circle (gallery scoring) is never
@@ -66,6 +67,19 @@ _EVICT_INTERVAL_SECONDS = 60.0
 # about 150,000 answers per volume (RC1 rows on 10571, 2026-11-20: 343 KB raw, 110 KB compressed on average).
 DEFAULT_MAX_BYTES = 16 * 1024**3
 # zlib level for model responses: float16 logits compress about 3 times; higher levels gain little for the time.
+RESULTS_VERSION = 1
+"""Bump in the same commit as any change that alters outlines (growth, seams, prompt building, thresholds, mask
+post-processing), like ``PROMPT_ENCODING_VERSION`` for prompts. Cached rows of another version are never hit again and
+age out under the size cap; manual traces are not keyed by it. Rows from before it existed carry the package version
+(0.1.0), which never changed, so version 1 also retires them."""
+
+
+def results_version() -> str:
+    """The ``server_version`` key column: :data:`RESULTS_VERSION`, not the package version, so a rebuild that changes
+    no outline keeps the cache."""
+    return f"results-v{RESULTS_VERSION}"
+
+
 _ZLIB_LEVEL = 6
 
 _SCHEMA = """

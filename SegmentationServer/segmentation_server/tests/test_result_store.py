@@ -106,6 +106,34 @@ def test_another_model_or_server_version_is_another_key() -> None:
     assert _key(request) != _key(request, server="1.1")
 
 
+def test_the_results_version_keys_the_cache_and_a_bump_misses_old_rows_but_keeps_manual_traces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from segmentation_server import result_store
+
+    assert result_store.results_version() == f"results-v{result_store.RESULTS_VERSION}"
+    assert result_store.results_version() != "0.1.0", "rows from the package-version era are never hit"
+    store = ResultStore(tmp_path)
+    store.put_traces("RC1", [StoredTrace(7, 100, b"shape", "james", 5)], [])
+    before = _key(_request(locations=_refs((8, 100))), server=result_store.results_version())
+    store.store("RC1", before, b"old outline", 0.0)
+
+    monkeypatch.setattr(result_store, "RESULTS_VERSION", result_store.RESULTS_VERSION + 1)
+    after = _key(_request(locations=_refs((8, 100))), server=result_store.results_version())
+    assert after != before
+    assert store.lookup("RC1", after, 0.0) is None, "a bump misses rows built by the old code"
+    assert store.trace("RC1", 7, 100).outline == b"shape", "manual traces are not keyed by the results version"
+
+
+def test_the_server_keys_results_by_the_results_version_not_the_package_version() -> None:
+    import inspect
+
+    from segmentation_server import server
+
+    source = inspect.getsource(server.SegmentationServicer._cache_key)
+    assert "results_version()" in source and "_server_version()" not in source
+
+
 def test_listed_neighbours_stand_for_their_shapes() -> None:
     """Two clients that map a neighbour slightly differently agree when they list it."""
     a = _request(neighbors=_refs((8, 5)), background_shapes=[circle(100, 100, 20)])

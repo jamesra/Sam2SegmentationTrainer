@@ -104,6 +104,7 @@ from segmentation_server.result_store import (
     StoredTrace,
     cache_key,
     open_result_store,
+    results_version,
 )
 from segmentation_server.tile_source import TileSource, open_tile_source
 from segmentation_server.location_source import LocationError, LocationPrompts, PreparedLocation
@@ -1471,7 +1472,7 @@ class SegmentationServicer(SegmentationServiceServicer):
         """The request's result-cache key, or None when there is no cache or the request names no location."""
         if self._results is None:
             return None
-        return cache_key(request, mask_tiles.digest(), self._manifest.model_version, _server_version())
+        return cache_key(request, mask_tiles.digest(), self._manifest.model_version, results_version())
 
     @staticmethod
     def _job_id(request: SegmentTilesRequest) -> int:
