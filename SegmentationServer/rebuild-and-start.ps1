@@ -184,7 +184,8 @@ function Get-RowNetwork($Row) {
     $n = [string](Get-RowValue $Row 'network' $(if ($BackendNetwork) { 'backend' } else { 'published' }))
     if ($n -notin 'backend', 'published', 'macvlan') { throw "Row '$($Row.prefix)': network must be backend, published or macvlan (got '$n')." }
     if ($n -eq 'backend' -and -not $BackendNetwork) { throw "Row '$($Row.prefix)': network backend needs VIKING_BACKEND_NETWORK in host.env (the Docker network viking-proxy shares)." }
-    if ($n -eq 'published' -and -not $UpstreamHost) { $script:Warnings.Add("Row '$($Row.prefix)' is published, but neither SEGMENTATION_UPSTREAM_HOST nor VIKING_COMPUTE_HOST says where the proxy reaches this host; the proxy map line uses localhost.") }
+    # localhost would route the proxy to itself, so a published row without an upstream host is refused.
+    if ($n -eq 'published' -and -not $UpstreamHost) { throw "Row '$($Row.prefix)' is published, but neither SEGMENTATION_UPSTREAM_HOST nor VIKING_COMPUTE_HOST says where viking-proxy reaches this host. Set SEGMENTATION_UPSTREAM_HOST in the segmentation run env to this host's name or address as the proxy host sees it, or use network backend when the proxy runs here." }
     if ($n -eq 'macvlan') {
         foreach ($f in 'mac', 'ip') {
             if (-not (Get-RowValue $Row $f)) { throw "Row '$($Row.prefix)': network macvlan needs '$f' (the DHCP reservation)." }
@@ -329,7 +330,7 @@ foreach ($r in $rows) {
     $upstream = switch (Get-RowNetwork $r) {
         'backend' { "segmentation-$($r.prefix):443" }
         'macvlan' { "$($r.ip):443" }
-        default { "$(if ($UpstreamHost) { $UpstreamHost } else { 'localhost' }):$([int](Get-RowValue $r 'port' 0))" }
+        default { "${UpstreamHost}:$([int](Get-RowValue $r 'port' 0))" }
     }
     [void]$map.AppendLine(('{0,-60} {1};' -f (Get-HostName $r), $upstream))
 }
