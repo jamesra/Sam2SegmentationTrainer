@@ -178,5 +178,8 @@ async def test_two_streams_read_a_shared_tile_once() -> None:
     reads: Dict[Tuple[int, int], int] = {}
     for _id, row, col in source.fetched:
         reads[(row, col)] = reads.get((row, col), 0) + 1
-    assert all(count == 1 for count in reads.values()), reads
+    # A tile the source has is read once: the first read lands in the tile store and the other stream pins it from
+    # there, whatever the timing. A tile the source lacks is read again when the second stream reaches it after the
+    # first gave up its claim; whether it does depends on scheduling, so those reads are not counted.
+    assert {tile: reads.get(tile, 0) for tile in CORNER} == {tile: 1 for tile in CORNER}, reads
     assert all(entry.in_use == 0 for entry in cache._cache.values())
