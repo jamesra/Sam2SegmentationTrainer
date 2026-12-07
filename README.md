@@ -253,9 +253,10 @@ sam2-em-train -benchmark --benchmark-steps 80 --benchmark-val-steps 30
 #   python scripts/summarize_throughput.py benchmarks/throughput
 # Try a setting without editing the config: prompt variants, batch size, activation checkpointing, cuDNN autotuner.
 sam2-em-train -benchmark prompt.variants_per_sample=2
-# The defaults are batch 1 x 16 accumulation with activation checkpointing off: it fits beside the segmentation
-# server (about 8 GB) under a 14 GiB cap at 4 variants, 0.352 s/sample, 9.4 GiB peak (see em_finetune.yaml). Batch 2
-# without checkpointing runs out of memory there. On a smaller card: checkpointing on, or only a share of the blocks.
+# The defaults are batch 2 x 8 accumulation with activation checkpointing off: 0.305 s/sample, 15.6 GiB reserved at
+# 4 variants beside the `latest` segmentation server (2.4 GB), leaving under 1 GB of the 23 GB card free (measured
+# 2026-10-27, see em_finetune.yaml). Keep other GPU use light while training. On a smaller card: checkpointing on, or
+# only a share of the blocks (0.25 checkpointed: 0.380 s/sample, 12.9 GiB), or batch 1 x 16 (0.428 s/sample, 9.6 GiB).
 sam2-em-train -benchmark model.activation_checkpointing=true training.batch_size=4 training.gradient_accumulation_steps=4
 sam2-em-train -benchmark model.activation_checkpointing=true model.activation_checkpointing_fraction=0.5 training.batch_size=4 training.gradient_accumulation_steps=4
 
