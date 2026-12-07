@@ -118,8 +118,10 @@ services:
       # gRPC over TLS (VIKING_UPSTREAM_SEGMENTATION).
       - "${SEGMENTATION_HTTPS_PORT:-40443}:443"
       # Optional demo page (SEGMENTATION_DEMO_SITE=1), same certificate (VIKING_UPSTREAM_SEGMENTATIONDEMO).
-      # Published on loopback only, for a proxy on the same host.
-      - "127.0.0.1:${SEGMENTATION_DEMO_PORT:-40444}:8443"
+      # Published on every interface: on Linux the proxy reaches the host as the bridge gateway
+      # (host.docker.internal) or over the LAN, and neither reaches a loopback-only port. The page itself stays
+      # unreachable until SEGMENTATION_DEMO_SITE=1 and SEGMENTATION_DEMO_BIND=0.0.0.0 (set a token too).
+      - "${SEGMENTATION_DEMO_PORT:-40444}:8443"
     environment:
       <<: *segmentation-env
       SAM2_CHECKPOINT: ${SAM2_CHECKPOINT:-/models/best_TEM_model.pt}
