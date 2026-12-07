@@ -10,6 +10,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin
 from urllib.request import Request, urlopen
 
+from user_agent import USER_AGENT
+
 HttpJson = Callable[..., Any]
 
 PERMISSION_READ = "read"
@@ -295,7 +297,7 @@ def default_http_json(
     timeout: float = 30.0,
 ) -> Any:
     """JSON HTTP helper used by OIDC. Tests inject a fake."""
-    request = Request(url, data=body, method=method, headers=headers or {})
+    request = Request(url, data=body, method=method, headers={"User-Agent": USER_AGENT, **(headers or {})})
     try:
         with urlopen(request, timeout=timeout) as response:
             raw = response.read()

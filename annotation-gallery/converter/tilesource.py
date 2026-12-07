@@ -30,6 +30,7 @@ import numpy as np
 from PIL import Image
 
 from prompt_encoders.crush_display import CrushInfo, apply_display, display_lut
+from user_agent import USER_AGENT
 
 LOGGER = logging.getLogger("converter.tilesource")
 PROTOCOL_TILE = 1024
@@ -183,7 +184,7 @@ def default_http_get(url: str, headers: Optional[Mapping[str, str]] = None) -> T
 
     last: Optional[Exception] = None
     for attempt in range(RETRIES):
-        request = urllib.request.Request(url, headers={"Accept": "*/*", **(headers or {})})
+        request = urllib.request.Request(url, headers={"Accept": "*/*", "User-Agent": USER_AGENT, **(headers or {})})
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
                 return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()

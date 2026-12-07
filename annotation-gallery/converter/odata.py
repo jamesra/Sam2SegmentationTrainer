@@ -14,6 +14,7 @@ from urllib.parse import quote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 from converter import geo
+from user_agent import USER_AGENT
 
 SELECT = "ID,ParentID,TypeCode,Z,X,Y,OffEdge,MosaicShape,LastModified,Radius"
 EXPAND = "Parent($select=ID,TypeID,Label,ParentID;$expand=Type($select=ID,Name,ParentID))"
@@ -188,7 +189,7 @@ def locations_url(base: str, filter_expression: str) -> str:
 
 
 def http_get_json(url: str, *, max_page_size: Optional[int] = PAGE_SIZE, timeout: float = 120.0) -> Dict[str, Any]:
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
     if max_page_size:
         headers["Prefer"] = f"odata.maxpagesize={int(max_page_size)}"
     with urlopen(Request(url, headers=headers), timeout=timeout) as response:

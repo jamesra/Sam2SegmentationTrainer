@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import functools
 import hashlib
-import importlib.metadata
 import logging
 import math
 import os
@@ -59,6 +58,7 @@ from segmentation_grpc import (
     add_SegmentationServiceServicer_to_server,
 )
 from segmentation_server.cuda_errors import UnrecoverableGpuError
+from segmentation_server.user_agent import package_version
 from segmentation_server.image_cache import (
     CacheFullError,
     DEFAULT_GPU_MAX_BYTES,
@@ -596,10 +596,7 @@ def _cache_counters_text(cache_stats: Dict[str, Any], embedding_counts: Optional
 
 def _server_version() -> str:
     """This server's package version, as GetServerStatus reports it and the result cache keys on it."""
-    try:
-        return importlib.metadata.version("segmentation_server")
-    except importlib.metadata.PackageNotFoundError:
-        return "0.1.0"
+    return package_version()
 
 
 class SegmentationServicer(SegmentationServiceServicer):

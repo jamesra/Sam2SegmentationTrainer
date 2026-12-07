@@ -33,6 +33,7 @@ import grpc
 
 from segmentation_grpc import prompt_input_pb2 as prompt_pb
 from segmentation_grpc import segmentation_pb2 as pb
+from segmentation_server.user_agent import USER_AGENT
 from segmentation_server.prompt_provider import PromptProvider, PromptRejected, PromptTooLarge
 from segmentation_server.viking_volume import VikingVolume
 
@@ -61,7 +62,7 @@ GetJson = Callable[[str], Dict[str, Any]]
 
 def http_get_json(url: str) -> Dict[str, Any]:
     """One OData page, at most :data:`PAGE_SIZE` rows."""
-    headers = {"Accept": "application/json", "Prefer": f"odata.maxpagesize={PAGE_SIZE}"}
+    headers = {"Accept": "application/json", "Prefer": f"odata.maxpagesize={PAGE_SIZE}", "User-Agent": USER_AGENT}
     with urlopen(Request(url, headers=headers), timeout=_TIMEOUT_SECONDS) as response:
         payload = json.loads(response.read().decode("utf-8"))
     if not isinstance(payload, dict):

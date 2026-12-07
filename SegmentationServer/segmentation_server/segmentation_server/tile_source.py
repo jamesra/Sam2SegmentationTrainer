@@ -32,6 +32,7 @@ from segmentation_grpc import CoordinateSpace
 from segmentation_server.capture_encoder import encode_capture
 from prompt_encoders.crush_display import CrushInfo, display_lut
 from segmentation_server.tile_ref import TileRef
+from segmentation_server.user_agent import USER_AGENT
 from segmentation_server.identity_client import IdentityAssignments, IdentityOptions, LocalContext
 from segmentation_server.viking_volume import Tileset, TilesetLevel, VikingVolume, VolumeSection, parse_viking_xml
 
@@ -60,7 +61,8 @@ class TileSource(Protocol):
 
 def _http_get(url: str) -> Optional[bytes]:
     try:
-        with urllib.request.urlopen(url, timeout=_TIMEOUT_SECONDS) as response:
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
             return response.read()
     except urllib.error.HTTPError as e:
         if e.code == 404:

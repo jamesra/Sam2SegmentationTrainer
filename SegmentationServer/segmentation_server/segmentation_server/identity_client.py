@@ -22,6 +22,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Callable, Dict, Optional
 
+from segmentation_server.user_agent import USER_AGENT
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_CLIENT_ID = "segmentation"
@@ -48,6 +50,7 @@ class LocalContext:
 
 def _http_call(url: str, form: Optional[Dict[str, str]], headers: Dict[str, str]) -> bytes:
     data = urllib.parse.urlencode(form).encode("ascii") if form is not None else None
+    headers = {"User-Agent": USER_AGENT, **headers}
     request = urllib.request.Request(url, data=data, headers=headers, method="POST" if form is not None else "GET")
     with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
         return response.read()
