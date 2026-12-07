@@ -23,6 +23,13 @@
   const NEG_HEX = "#ef4444";
   const NEG_OVERLAP_HEX = "#f5d90a";
   const NEG_VISIBILITY = 55;
+  // Colour-blind mode (opt-in): under deuteranopia and protanopia red and yellow differ only in lightness. The mode
+  // tints negatives orange (Okabe-Ito), which also stays apart from the default blue target, and stripes the overlap
+  // with orange and yellow, so the overlap reads by its texture whatever colours the viewer sees.
+  const CB_KEY = "galleryColourBlind";
+  const CB_NEG_HEX = "#e69f00";
+  const CB_NEG_OVERLAP_HEX = "#f0e442";
+  const CB_STRIPE_PX = 4;
   const SIZE_KEY = "galleryCardSize";
   const COLLAPSE_KEY = "galleryFiltersCollapsed";
   // Last training set, and the volume last opened inside each set.
@@ -82,6 +89,7 @@
     split: document.getElementById("split"),
     sortStack: document.getElementById("sort-stack"),
     hue: document.getElementById("hue"),
+    colourBlind: document.getElementById("colour-blind"),
     visibility: document.getElementById("visibility"),
     visibilityValue: document.getElementById("visibility-value"),
     status: document.getElementById("status"),
@@ -925,16 +933,19 @@
     const imageData = context.getImageData(0, 0, width, height);
     const pixels = imageData.data;
     const tintTarget = makeTinter(hex, visibility);
-    const tintNegative = makeTinter(NEG_HEX, NEG_VISIBILITY);
-    const tintOverlap = makeTinter(NEG_OVERLAP_HEX, NEG_VISIBILITY);
+    const tintNegative = makeTinter(negativeHex(), NEG_VISIBILITY);
+    const tintOverlap = makeTinter(overlapHex(), NEG_VISIBILITY);
+    const striped = colourBlindOn();
     const out = [0, 0, 0];
     for (let index = 0; index < pixels.length; index += 4) {
       const own = planes[index] / 255;
       const other = withNegatives ? planes[index + 1] / 255 : 0;
       const both = withNegatives ? planes[index + 2] / 255 : 0;
-      const aOverlap = both;
+      // Between the stripes the overlap shows as a negative.
+      const onStripe = !striped || overlapStripe(index / 4, width);
+      const aOverlap = onStripe ? both : 0;
       const aTarget = withNegatives ? Math.max(own - both, 0) : own;
-      const aNegative = withNegatives ? Math.max(other - both, 0) : 0;
+      const aNegative = withNegatives ? Math.max(other - both, 0) + (onStripe ? 0 : both) : 0;
       const total = aOverlap + aTarget + aNegative;
       if (total <= 0.004) {
         pixels[index + 3] = 0;
@@ -1027,7 +1038,7 @@
   async function paintComposite(node, token) {
     const layered = Boolean(node.dataset.layer);
     const layerPart = layered ? `|L${layerEpoch}${negativesOn() ? "n" : ""}` : "";
-    const key = `${node.dataset.loc}|${node.dataset.key}|${node.dataset.size}|${node.dataset.hue}|${node.dataset.visibility}|${node.dataset.status || ""}|${node.dataset.gen || ""}${layerPart}`;
+    const key = `${node.dataset.loc}|${node.dataset.key}|${node.dataset.size}|${node.dataset.hue}|${node.dataset.visibility}|${node.dataset.status || ""}|${node.dataset.gen || ""}${layerPart}${colourBlindOn() ? "|cb" : ""}`;
     const canvas = node.querySelector("canvas.tint");
     const photo = node.querySelector("img.jpeg");
     const cached = cacheGet(key);
@@ -3438,7 +3449,7 @@
       const count = viewer.negatives.count - existing;
       const parts = [];
       if (existing) {
-        parts.push("existing annotation in red");
+        parts.push(`existing annotation in ${colourBlindOn() ? "orange" : "red"}`);
       }
       if (count > 0) {
         parts.push(`${count} negative annotation${count === 1 ? "" : "s"}`);
@@ -3519,6 +3530,33 @@
     return negativesEnabled;
   }
 
+  let colourBlindEnabled = (() => {
+    try {
+      return localStorage.getItem(CB_KEY) === "on";
+    } catch {
+      return false;
+    }
+  })();
+
+  function colourBlindOn() {
+    return colourBlindEnabled;
+  }
+
+  function negativeHex() {
+    return colourBlindEnabled ? CB_NEG_HEX : NEG_HEX;
+  }
+
+  function overlapHex() {
+    return colourBlindEnabled ? CB_NEG_OVERLAP_HEX : NEG_OVERLAP_HEX;
+  }
+
+  // Diagonal stripes CB_STRIPE_PX wide, by pixel number in a row-major image `width` pixels wide.
+  function overlapStripe(pixel, width) {
+    const x = pixel % width;
+    const y = Math.floor(pixel / width);
+    return Math.floor((x + y) / CB_STRIPE_PX) % 2 === 0;
+  }
+
   function negativesShown() {
     return Boolean(viewer.negatives) && negativesOn();
   }
@@ -3548,21 +3586,25 @@
       return canvas;
     };
     const negative = readMask(negMask);
-    const base = tinted(negative, NEG_HEX, NEG_VISIBILITY, true);
+    const base = tinted(negative, negativeHex(), NEG_VISIBILITY, true);
     let overlap = null;
     if (target) {
       const own = readMask(target);
       const both = new Uint8ClampedArray(negative.length);
+      const striped = colourBlindOn();
       let covered = false;
       for (let index = 0; index < both.length; index += 4) {
         if (negative[index] > 127 && own[index] > 127) {
-          both[index] = 255;
+          // Off the stripes the overlap keeps the negative tint of `base`.
+          if (!striped || overlapStripe(index / 4, width)) {
+            both[index] = 255;
+          }
           covered = true;
         }
       }
-      overlap = covered ? tinted(both, NEG_OVERLAP_HEX, NEG_VISIBILITY, false) : null;
+      overlap = covered ? tinted(both, overlapHex(), NEG_VISIBILITY, false) : null;
     }
-    return { count, base, overlap };
+    return { count, base, overlap, inputs: [image, negMask, target, count] };
   }
 
   // Fetches the other annotations in the open location's tile and shows them. Nothing is drawn, and no badge is
@@ -3608,6 +3650,21 @@
       localStorage.setItem(NEG_KEY, negativesEnabled ? "on" : "off");
     } catch {
       // Not remembered across sessions; the toggle still works for this page.
+    }
+    paintViewer();
+    placeViewerInfo();
+    paintVisible();
+  }
+
+  function setColourBlind(enabled) {
+    colourBlindEnabled = enabled;
+    try {
+      localStorage.setItem(CB_KEY, enabled ? "on" : "off");
+    } catch {
+      // Not remembered across sessions; the setting still works for this page.
+    }
+    if (viewer.negatives) {
+      viewer.negatives = composeNegatives(...viewer.negatives.inputs);
     }
     paintViewer();
     placeViewerInfo();
@@ -4421,6 +4478,10 @@
     render();
   }
 
+  if (els.colourBlind) {
+    els.colourBlind.checked = colourBlindOn();
+    els.colourBlind.addEventListener("change", () => setColourBlind(els.colourBlind.checked));
+  }
   ["input", "change"].forEach((name) => {
     els.hue.addEventListener(name, () => {
       rememberOverlay();
