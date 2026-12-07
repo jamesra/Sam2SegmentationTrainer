@@ -53,7 +53,7 @@ The same container serves TEM and SEM data, one at a time (they share the ports)
 
 | Key | TEM | SEM |
 | --- | --- | --- |
-| `SAM2_LOCAL_DATA_HOST` (mounted at `/data-local`) | `\wsl.localhost\Ubuntu\home\jamesan\sam2-training` | `...\sam2-training-sem` |
+| `SAM2_LOCAL_DATA_HOST` (mounted at `/data-local`) | `\wsl.localhost\Ubuntu\home\<you>\sam2-training` | `...\sam2-training-sem` |
 | `SAM2_OUTPUT_HOST` (`/outputs`) | `D:/Docker/mounted-configs/sam2-trainer` | `...-sem` |
 | `SAM2_CHECKPOINT_ROOT` | `/storage4/Sam2Trainer` | `/storage4/Sam2Trainer/SEM` |
 
@@ -117,7 +117,7 @@ scripts/WSL/sync_training_data.sh -noselect v1
 scripts/WSL/sync_training_data.sh -n -noselect v2
 # Mirror a new version and carry the review lists and location_scores over from v2.
 scripts/WSL/sync_training_data.sh -clone-from v2 v3
-# Mirror from the NAS instead of D: (CIFS mount of //192.168.0.199/Data at /mnt/y; setup in scripts/WSL/wsl-training.README).
+# Mirror from the NAS instead of D: (CIFS mount of //<nas>/Data at /mnt/y; setup in scripts/WSL/wsl-training.README).
 TRAINING_DATA_SRC=/mnt/y/SAM2TrainingData scripts/WSL/sync_training_data.sh -noselect v2   # reads .../TEM; use sem-sync_training_data.sh for SEM
 # Only retarget current (no copy). No arg picks the highest local version.
 scripts/WSL/select_training_data.sh v2

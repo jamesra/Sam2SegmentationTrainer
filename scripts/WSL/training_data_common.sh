@@ -31,16 +31,14 @@ check_modality() {
 }
 
 # Print the NAS source tree: $1 = TRAINING_DATA_SRC, $2 = modality. The NAS keeps
-# SAM2TrainingData/TEM/<ver> and SAM2TrainingData/SEM/<ver>. TEM falls back to $1 itself
-# for the old layout (SAM2TrainingData/<ver>).
+# SAM2TrainingData/TEM/<ver> and SAM2TrainingData/SEM/<ver>. A missing <modality> folder is an
+# error (usually the share is not mounted at /mnt/y).
 resolve_training_src() {
   local base="$1" modality="$2"
   if [[ -d "$base/$modality" ]]; then
     echo "$base/$modality"
-  elif [[ "$modality" == TEM ]]; then
-    echo "$base"
   else
-    echo "no $modality folder under $base" >&2
+    echo "no $modality folder under $base (is the NAS share mounted? ls $base)" >&2
     return 1
   fi
 }

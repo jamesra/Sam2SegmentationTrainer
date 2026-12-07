@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Starts docker/compose.cursor-dev.yaml service cursor-dev with the path-B CIFS override
-  so //192.168.0.199/Data/Volumes is mounted at /storage4. This is separate from image
+  so //<nas>/Data/Volumes is mounted at /storage4. This is separate from image
   build so NAS credentials and host bind paths never enter docker build.
 
   Requires docker/.env (hardlink or copy of D:\Docker\Run\sam2-dev\.env) for Compose

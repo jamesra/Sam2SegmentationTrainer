@@ -33,9 +33,8 @@
 # Env:
 #   TRAINING_DATA_SRC=/mnt/y/SAM2TrainingData (the NAS share CIFS-mounted at /mnt/y; see
 #                                            scripts/WSL/wsl-training.README).
-#                                            Versions are read from $TRAINING_DATA_SRC/$MODALITY
-#                                            when that folder exists; TEM falls back to the
-#                                            old layout with the versions directly in it.
+#                                            Versions are read from $TRAINING_DATA_SRC/$MODALITY;
+#                                            a missing folder stops the sync.
 #   MODALITY=TEM                            TEM (default) or SEM. sem-sync_training_data.sh sets SEM.
 #   SAM2_TRAINING_DEST=$HOME/sam2-training  TEM mirror (the one the containers mount)
 #   SAM2_TRAINING_DEST_SEM=$HOME/sam2-training-sem   SEM mirror

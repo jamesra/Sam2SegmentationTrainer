@@ -42,7 +42,7 @@ against the logs before acting on it (the `sam2trainer-startup` skill), and upda
 
 ## Set v4 (2026-11-20)
 
-- `Y:\SAM2TrainingData\TEM\v4` (`/volume1/Data/SAM2TrainingData/TEM/v4` on Storage6, 192.168.0.199) is a btrfs
+- `Y:\SAM2TrainingData\TEM\v4` (`/volume1/Data/SAM2TrainingData/TEM/v4` on the Storage6 NAS) is a btrfs
   reflink copy of set v3. Its file counts, sizes and manifests match v3's. The old in-folder `_work/` caches were moved to
   `v4/_work_cache/<VOL>`, where the current exporter looks for them.
 - Re-exported 2026-11-20/21 (plan: `C:\Users\jande\.claude\plans\when-we-submit-annotations-compiled-rose.md`).
