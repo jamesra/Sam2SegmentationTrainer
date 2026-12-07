@@ -248,7 +248,10 @@ threshold. `score` is the lowest score of the island's predictions; `island` is 
 
 The result cache (`result_store.py`) keys a row on everything but the threshold and records the row's
 `growth_threshold`: a request at or above it is a hit, one below it misses, grows at the lower value and replaces the
-row, so a row's threshold only moves down (`prompt-v3`).
+row, so a row's threshold only moves down (`prompt-v3`). The key includes `RESULTS_VERSION` (`result_store.py`), not
+the package version: **bump it in the same commit as any change that alters outlines** (growth, seams, prompt building,
+thresholds, mask post-processing), or cached locations keep serving the old code's outlines. Manual traces are not
+keyed by it.
 
 It is the server's main disk cache (2026-11-20): a model row's response is stored zlib-compressed (float16 logits
 shrink about 3 times), and each volume file is capped at 16 GiB by default (`SEGMENTATION_RESULTS_MAX_BYTES`, `0`
