@@ -17,8 +17,12 @@
   that modality. If a trainer of the other modality is running (shared ports) it asks whether to
   replace it: Yes stops that container first, No leaves it and exits.
 
+  The container is the lasting sam2-trainer-cursor-dev-1 (`compose up -d`, TensorBoard on host 8060), not a
+  throwaway `run --rm` one: open a shell with docker exec or Attach to Running Container. It has no restart policy,
+  so it stays down after a reboot until this script runs again (a resume is deliberate).
+
 .PARAMETER RemainingArgs
-  Passed to the container after the service name (for example an alternate command).
+  A command to run in the container afterwards (`compose exec cursor-dev <args>`).
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -94,12 +98,28 @@ if ($dockerCmd) {
     Confirm-Sam2ReplaceOtherModality -DockerExe $dockerCmd.Source -Modality $Modality -StopOnConfirm
 }
 
-$runArgs = @('compose') + $composeFiles + @('--env-file', $envFile, '--env-file', $modalityEnv, 'run', '--rm', 'cursor-dev')
-foreach ($a in $RemainingArgs) {
-    $runArgs += $a
+$composeArgs = @('compose') + $composeFiles + @('--env-file', $envFile, '--env-file', $modalityEnv)
+
+Set-Sam2ActiveGalleryModality -DockerExe $dockerCmd.Source -Modality $Modality -EnvFile $envFile
+
+# A running trainer of this modality is left alone: `up` would recreate it whenever the compose config changed,
+# which interrupts any training in it. Otherwise `up -d` starts the existing container, or recreates it when its
+# config or image changed (or it last ran the other modality).
+$running = & docker @composeArgs ps --status running -q cursor-dev
+if ($running) {
+    Write-Host "cursor-dev is already running ($Modality); not recreated."
+} else {
+    $upArgs = $composeArgs + @('up', '-d', 'cursor-dev')
+    Write-Host "docker $($upArgs -join ' ')"
+    & docker @upArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-Write-Host "docker $($runArgs -join ' ')"
-Set-Sam2ActiveGalleryModality -DockerExe $dockerCmd.Source -Modality $Modality -EnvFile $envFile
-& docker @runArgs
-exit $LASTEXITCODE
+if ($RemainingArgs) {
+    $execArgs = $composeArgs + @('exec', 'cursor-dev') + $RemainingArgs
+    Write-Host "docker $($execArgs -join ' ')"
+    & docker @execArgs
+    exit $LASTEXITCODE
+}
+Write-Host "Shell: docker exec -it sam2-trainer-cursor-dev-1 bash   (or Attach to Running Container). TensorBoard: http://127.0.0.1:8060"
+exit 0

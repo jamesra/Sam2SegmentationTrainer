@@ -64,6 +64,9 @@ Both scripts require `-Modality TEM|SEM` and pass `--env-file docker/.env --env-
 ```powershell
 # Mirror the data first (WSL): scripts/WSL/sync_training_data.sh   or   sem-sync_training_data.sh v1
 & D:\src\git\Sam2Trainer\docker\run-cursor-dev.ps1 -Modality SEM
+# compose up -d: starts the existing sam2-trainer-cursor-dev-1 (also an exited one, like v5's), or recreates it when
+# its compose config or image changed or it last ran the other modality. A running one of the same modality is left
+# alone. Then: docker exec -it sam2-trainer-cursor-dev-1 bash; TensorBoard on http://127.0.0.1:8060.
 # Rebuild the image and recreate a running cursor-dev onto it:
 & D:\Docker\Builds\sam2-trainer\rebuild-and-start.ps1 SEM      # or -SkipRecreate to only build
 ```
