@@ -78,6 +78,7 @@ async def test_a_request_built_for_another_model_is_refused_naming_both() -> Non
     assert ok is False
     assert aborted_with(context) == FAILED
     message = context.abort.await_args.args[1]
+    assert message.startswith("MODEL_MISMATCH ")
     assert "v4" in message and "v3" in message
 
 
@@ -95,6 +96,7 @@ async def test_a_request_with_no_model_id_is_refused_when_the_manifest_requires_
 
     assert await servicer(manifest())._model_id_ok(SegmentTilesRequest(), context) is False
     assert aborted_with(context) == FAILED
+    assert context.abort.await_args.args[1].startswith("MODEL_MISMATCH ")
 
 
 @pytest.mark.asyncio

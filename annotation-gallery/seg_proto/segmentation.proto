@@ -22,9 +22,10 @@ service SegmentationService {
   // Statuses: after `result` the call ends OK; a client that cancels gets no result. DEADLINE_EXCEEDED when the
   // announced mask tiles or an answer do not arrive within the server's idle limit (default 60 s). INVALID_ARGUMENT
   // for a malformed conversation or request. RESOURCE_EXHAUSTED over the server's limits (default 64 tiles, 512
-  // points, 512 shapes per Feature, 256 mask tiles), naming the limit. FAILED_PRECONDITION for another model_id, and
-  // ("NO_MATCHING_MASK ...") when the starting tile yields no mask that fits the prompt. UNAVAILABLE when the GPU is
-  // lost.
+  // points, 512 shapes per Feature, 256 mask tiles), naming the limit. FAILED_PRECONDITION ("MODEL_MISMATCH ...") for
+  // another model_id, or none when the model requires one, and ("NO_MATCHING_MASK ...") when the starting tile yields
+  // no mask that fits the prompt. Any other FAILED_PRECONDITION detail is a sentence for the user, without a prefix.
+  // UNAVAILABLE when the GPU is lost.
   rpc SegmentTilesStream (stream SegmentTilesStreamRequest) returns (stream SegmentTilesStreamResponse) {}
 
   // Segment saved annotation locations: the server reads the locations, their neighbours and the section's images
@@ -40,7 +41,8 @@ service SegmentationService {
   // still cached). NOT_FOUND for an annotation context this server does not hold or a location its annotation service
   // does not know. FAILED_PRECONDITION when the context's images are not readable here and provides_images is false,
   // for a tile sent for a context whose images are readable here (the server reads every pixel of a readable volume
-  // itself, so one cached result never mixes sources), and ("NO_MATCHING_MASK ...") as for SegmentTilesStream.
+  // itself, so one cached result never mixes sources), and ("MODEL_MISMATCH ...", "NO_MATCHING_MASK ...") as for
+  // SegmentTilesStream.
   // INVALID_ARGUMENT for a malformed conversation or start. DEADLINE_EXCEEDED when an answer does not arrive within the
   // idle limit. RESOURCE_EXHAUSTED and UNAVAILABLE as for SegmentTilesStream.
   rpc SegmentLocation (stream SegmentLocationRequest) returns (stream SegmentLocationResponse) {}
@@ -141,8 +143,8 @@ message SegmentTilesRequest {
   // What the object is not: the neighbouring annotations. Send the shapes that reach the cells in `tiles`; the server
   // asks for more with TilesNeeded.background_cells as the object grows.
   Feature background_feature = 12;
-  // The model the client built the prompt for (ModelInfo.model_id). Another model_id is FAILED_PRECONDITION. Unset is
-  // accepted unless the model's manifest says requires_model_id.
+  // The model the client built the prompt for (ModelInfo.model_id). Another model_id is FAILED_PRECONDITION
+  // ("MODEL_MISMATCH ..."). Unset is accepted unless the model's manifest says requires_model_id.
   optional string model_id = 13;
   // The Identity annotation context the client has open, 0 when it has none. A server the context is local to reads
   // plain greyscale MOSAIC tiles from the context's tileset itself and does not ask the client for them.

@@ -135,6 +135,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+MODEL_MISMATCH = "MODEL_MISMATCH"
+"""Stable first word of the FAILED_PRECONDITION detail for a request built for another model (or none, when the model
+requires one). Viking shows its model message only for this prefix; any other FAILED_PRECONDITION detail is shown to
+the user as is, so keep those readable."""
+
 Click = Tuple[int, int]
 
 
@@ -895,7 +900,8 @@ class SegmentationServicer(SegmentationServiceServicer):
             if self._model_id_required():
                 await context.abort(
                     grpc.StatusCode.FAILED_PRECONDITION,
-                    f"This server serves model {manifest.model_id!r} and requires model_id on every request.",
+                    f"{MODEL_MISMATCH} This server serves model {manifest.model_id!r} and requires model_id on every "
+                    "request.",
                 )
                 return False
             if manifest.model_id != _UNKNOWN_MODEL and not self._warned_missing_model_id:
@@ -908,7 +914,7 @@ class SegmentationServicer(SegmentationServiceServicer):
         if manifest.model_id != _UNKNOWN_MODEL and sent != manifest.model_id:
             await context.abort(
                 grpc.StatusCode.FAILED_PRECONDITION,
-                f"This server serves model {manifest.model_id!r} ({manifest.model_version}); "
+                f"{MODEL_MISMATCH} This server serves model {manifest.model_id!r} ({manifest.model_version}); "
                 f"the request was built for {sent!r}.",
             )
             return False
