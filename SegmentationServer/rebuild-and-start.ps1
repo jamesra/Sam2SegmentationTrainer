@@ -21,8 +21,9 @@
       prefix                 DNS label; the service is segmentation-<prefix>
       model                  weights file in the models folder, or a path below it (v5/serve_epoch4.pt);
                              <stem>.model.json beside it is served with it
-      port                   host port when the server is published (default: next free from 40445, when
-                             this script adds the row; a row written by hand must set it). The model's demo
+      port                   host port when the server is published (default, when this script adds the row: one
+                             above the highest port any row has had, kept as lastPort in models.json, from
+                             40445; a removed row's port is never reused. A row written by hand must set it). The model's demo
                              page is also published, on 127.0.0.1:<port+100> only: a local debugging port
                              that viking-proxy does not route.
       hostname               full host name (default <prefix>.segmentation.<VIKING_DOMAIN>: two labels, so
@@ -64,6 +65,12 @@
 .PARAMETER Remove
   Delete the row. stack.ps1 then removes its container.
 
+.PARAMETER Force
+  Go ahead when the change re-issues the certificate (SEGMENTATION_CERT_NAMES_DIR set, TLS_MODE not manual,
+  and a name added or removed that no *.<parent> wildcard in TLS_HOSTNAMES covers). The re-issue uses a new key:
+  Identity reloads it and the servers that use it restart, so clients reconnect and may have to sign in again.
+  Without -Force the script stops before writing anything and says so.
+
 .PARAMETER DryRun
   Validate and print what would be written; change nothing.
 
@@ -79,6 +86,7 @@ param(
     [Parameter(Position = 0)][string]$Prefix,
     [Parameter(Position = 1)][string]$Model,
     [switch]$Remove,
+    [switch]$Force,
     [switch]$DryRun,
     [Alias('h')][switch]$Help
 )
@@ -133,6 +141,9 @@ if (Test-Path -LiteralPath $TablePath) {
     $table = Get-Content -LiteralPath $TablePath -Raw | ConvertFrom-Json
     foreach ($r in @($table.models)) { if ($r) { $rows.Add($r) } }
 }
+# The highest port any row has had. New rows get a port above it, so a removed row's port is never handed to
+# other weights: anything still naming a model by host port fails instead of reaching the wrong model.
+$LastPort = [int]$(if ($table -and $table.PSObject.Properties['lastPort']) { $table.lastPort } else { 0 })
 
 $selected = @()
 $removed = @()
@@ -148,9 +159,8 @@ if ($Prefix) {
     else {
         if (-not $row) {
             if (-not $Model) { throw "'$Prefix' is not in $TablePath. Give a weights file: model $Prefix <file.pt>" }
-            $used = @($rows | ForEach-Object { [int](Get-RowValue $_ 'port' 0) })
-            $port = $FirstFreePort
-            while ($used -contains $port) { $port++ }
+            $used = @($rows | ForEach-Object { [int](Get-RowValue $_ 'port' 0) }) + @($LastPort)
+            $port = [Math]::Max($FirstFreePort, ($used | Measure-Object -Maximum).Maximum + 1)
             $row = [pscustomobject]@{ prefix = $Prefix; model = $Model; port = $port }
             $rows.Add($row)
         }
@@ -371,6 +381,34 @@ elseif ($selected.Count -gt 0) {
     $Warnings.Add("Could not check the certificate for the host names ($(if ($fullchain) { "no openssl or no $fullchain" } else { 'no certificate folder known' })). The servers wait for valid PEM files.")
 }
 
+# ---- certificate names -------------------------------------------------------------------------------------
+# With SEGMENTATION_CERT_NAMES_DIR set and TLS_MODE not manual, a changed name list makes stack.ps1 restart
+# viking-certs, which re-issues the certificate with a new key at once; Identity reloads it and every server
+# labelled viking.tls-reload restarts. A name under a *.<parent> wildcard in TLS_HOSTNAMES is left out of the
+# request, so changing only such names re-issues nothing.
+$namesDir = Get-Setting 'SEGMENTATION_CERT_NAMES_DIR'
+$namesFile = if ($namesDir) { Join-Path $namesDir 'segmentation.names' } else { $null }
+$namesBefore = if ($namesFile -and (Test-Path -LiteralPath $namesFile)) { (Get-Content -LiteralPath $namesFile -Raw) -replace "`r`n", "`n" } else { '' }
+$namesAfter = $names.ToString() -replace "`r`n", "`n"
+$reissueNames = @()
+if ($namesFile -and $namesBefore -ne $namesAfter -and (Get-Setting 'TLS_MODE' 'manual') -ne 'manual') {
+    $listOf = { param($text) @($text -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') }) }
+    $old = & $listOf $namesBefore
+    $new = & $listOf $namesAfter
+    $wildcards = @((Get-Setting 'TLS_HOSTNAMES' '') -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_.StartsWith('*.') })
+    foreach ($name in @($old | Where-Object { $_ -notin $new }) + @($new | Where-Object { $_ -notin $old })) {
+        $dot = $name.IndexOf('.')
+        if ($dot -le 0 -or ('*' + $name.Substring($dot)) -notin $wildcards) { $reissueNames += $name }
+    }
+}
+if ($reissueNames) {
+    $what = "Changing the certificate names ($($reissueNames -join ', ')) restarts viking-certs, which re-issues the certificate with a new key now: Identity reloads it and the servers that use it restart, so clients reconnect and may have to sign in again."
+    if ($DryRun) { $Warnings.Add($what) }
+    elseif (-not $Force) {
+        throw "$what Run again with -Force to go ahead, or list *.$SegmentationHost in TLS_HOSTNAMES so model names need no new certificate."
+    }
+}
+
 # ---- write -------------------------------------------------------------------------------------------------
 if ($DryRun) {
     Write-Host "Dry run: would write $TablePath, $GeneratedPath and $MapPath."
@@ -378,7 +416,8 @@ if ($DryRun) {
 }
 else {
     $null = New-Item -ItemType Directory -Force -Path $RunDir, $DataDir
-    Write-Utf8 $TablePath ((@{ models = @($rows) } | ConvertTo-Json -Depth 5) + "`n")
+    $LastPort = [Math]::Max($LastPort, [int](@($rows | ForEach-Object { [int](Get-RowValue $_ 'port' 0) }) + @(0) | Measure-Object -Maximum).Maximum)
+    Write-Utf8 $TablePath (([ordered]@{ models = @($rows); lastPort = $LastPort } | ConvertTo-Json -Depth 5) + "`n")
     Write-Utf8 $GeneratedPath $y.ToString()
     Write-Utf8 $MapPath $map.ToString()
     Write-Utf8 $NamesPath $names.ToString()
@@ -391,23 +430,25 @@ else {
     else {
         Write-Host "Proxy map: $MapPath. On the proxy host, put it in viking-proxy's models.d folder as segmentation.map and restart viking-proxy."
     }
-    $namesDir = Get-Setting 'SEGMENTATION_CERT_NAMES_DIR'
     if ($namesDir) {
         $null = New-Item -ItemType Directory -Force -Path $namesDir
-        $namesFile = Join-Path $namesDir 'segmentation.names'
-        $before = if (Test-Path -LiteralPath $namesFile) { (Get-Content -LiteralPath $namesFile -Raw) -replace "`r`n", "`n" } else { '' }
         Write-Utf8 $namesFile $names.ToString()
-        if ($before -eq ($names.ToString() -replace "`r`n", "`n")) {
+        if ($namesBefore -eq $namesAfter) {
             Write-Host "Certificate names in $namesDir are unchanged."
         }
         elseif ((Get-Setting 'TLS_MODE' 'manual') -eq 'manual') {
-            Write-Host "Wrote the certificate names to $namesDir. TLS_MODE is manual, so the certificate comes from you: it must cover the new name."
+            if ($Remove) { Write-Host "Wrote the certificate names to $namesDir. TLS_MODE is manual: the certificate may keep the removed name until you next replace it." }
+            else { Write-Host "Wrote the certificate names to $namesDir. TLS_MODE is manual, so the certificate comes from you: it must cover the new name." }
+        }
+        elseif (-not $reissueNames) {
+            Write-Host "Wrote the certificate names to $namesDir. The changed names are under a wildcard in TLS_HOSTNAMES, so the certificate stays as it is."
         }
         else {
             # viking-certs reads the names every cycle (12 hours); a restart starts a cycle now, and it restarts
             # the labelled servers when the new certificate arrives. stack.ps1 does the restart.
             $RestartStacks.Add('viking-certs')
-            Write-Host "Wrote the certificate names to $namesDir. viking-certs will be restarted to request the new name now."
+            $change = if ($Remove) { 'without the removed name' } else { 'with the new name' }
+            Write-Host "Wrote the certificate names to $namesDir. viking-certs will be restarted to re-issue the certificate $change now."
         }
     }
     else {
