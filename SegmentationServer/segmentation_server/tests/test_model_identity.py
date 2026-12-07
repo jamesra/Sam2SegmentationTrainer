@@ -44,11 +44,6 @@ def aborted_with(context: AsyncMock) -> grpc.StatusCode:
     return context.abort.await_args.args[0]
 
 
-@pytest.fixture(autouse=True)
-def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("SEGMENTATION_REQUIRE_MODEL_ID", raising=False)
-
-
 @pytest.mark.asyncio
 async def test_status_reports_the_model_its_data_and_the_client_contract() -> None:
     response = await servicer(manifest()).GetServerStatus(MagicMock(), AsyncMock())
@@ -105,15 +100,6 @@ async def test_a_request_with_no_model_id_is_accepted_when_the_manifest_does_not
 
     assert await servicer(manifest(requires_model_id=False))._model_id_ok(SegmentTilesRequest(), context) is True
     context.abort.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_the_environment_overrides_the_manifest_about_requiring_a_model_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SEGMENTATION_REQUIRE_MODEL_ID", "0")
-    assert await servicer(manifest())._model_id_ok(SegmentTilesRequest(), AsyncMock()) is True
-
-    monkeypatch.setenv("SEGMENTATION_REQUIRE_MODEL_ID", "1")
-    assert await servicer(manifest(requires_model_id=False))._model_id_ok(SegmentTilesRequest(), AsyncMock()) is False
 
 
 @pytest.mark.asyncio

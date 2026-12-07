@@ -426,8 +426,8 @@ Without a manifest the model is treated as a tiled model with the legacy encodin
 `<stem>.prompt_encoding.json` alone still names the encoding.
 
 `SegmentTilesRequest` carries an optional `model_id`. A different id is refused with `FAILED_PRECONDITION`, naming
-both models; an unset one is refused only when the manifest says `requires_model_id` (`SEGMENTATION_REQUIRE_MODEL_ID=1`
-or `0` overrides it).
+both models; an unset one is refused only when the manifest says `requires_model_id` (its `client_contract`; nothing
+overrides it).
 
 **Several models at once** run as separate containers of the same image, each reached by its own host name that the
 reverse proxy routes by SNI. Each model is a row of `Run/viking-segmentation/models.json`

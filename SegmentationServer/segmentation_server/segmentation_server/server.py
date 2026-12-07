@@ -879,10 +879,7 @@ class SegmentationServicer(SegmentationServiceServicer):
         return True
 
     def _model_id_required(self) -> bool:
-        """True when a request must name the model: ``SEGMENTATION_REQUIRE_MODEL_ID`` (1 or 0), else the manifest."""
-        flag = os.environ.get("SEGMENTATION_REQUIRE_MODEL_ID", "").strip()
-        if flag in ("0", "1"):
-            return flag == "1"
+        """True when a request must name the model: the manifest's ``client_contract.requires_model_id``."""
         return self._manifest.requires_model_id
 
     async def _model_id_ok(self, request: Any, context: ServicerContext) -> bool:
