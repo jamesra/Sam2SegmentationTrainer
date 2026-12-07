@@ -32,7 +32,7 @@ Update `docs/status.md` when what you find has changed, and give the date.
 |---|---|
 | Trainer container | `sam2-trainer-cursor-dev-1`. Start it with `docker\run-cursor-dev.ps1 -Modality TEM\|SEM` (README). |
 | Galleries | `sam2-trainer-annotation-gallery-{tem,sem}-1` behind `gallery-router` |
-| Segmentation server | `viking-segmentation-latest-1` (code in the Viking repo). It shares the GPU with training. |
+| Segmentation server | `viking-segmentation-latest-1` (code in `SegmentationServer/` here, moved from Viking on 2026-11-20). It shares the GPU with training. |
 | Correction service | `viking-section-correction-service-1`. Its sets are mounted at `/corrections`. |
 | Training data | Local mirror at `/data-local/<set>`; the NAS is at `/storage4`. Sync scripts: `scripts/WSL`, `scripts/NAS`. |
 | Config | `sam2_segmentation_trainer/config/em_finetune.yaml` (Hydra; override with `key=value`) |
@@ -60,7 +60,7 @@ The specs and the code are the source of truth. Session summaries are not.
 
 - **Ask before pausing, stopping or restarting** a run or a server you did not start, including the segmentation
   servers. Don't restart `viking-segmentation-v4-1`.
-- **To pause,** send SIGINT to the trainer. It finishes the step, writes `last.pt` and exits.
+- **To pause,** send SIGINT or SIGTERM to the trainer. It finishes the step, writes `last.pt` and exits.
 - **To resume,** use `sam2-em-train training.run_name=<run>` with the same `data.*` overrides it was started
   with (v5: `data.root=/data-local/v3 data.registration_root=/storage4 data.corrections_root=/tmp/corrections`). Write a
   launcher script only in your scratchpad or `/outputs/_scratch`, and delete it once the run is back. Resume refuses a different prompt layout, `freeze_mode`,
