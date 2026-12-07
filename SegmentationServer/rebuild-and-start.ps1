@@ -30,8 +30,9 @@
                              name of the Identity SegmentationService resource whose assigned annotation
                              contexts the server reads tiles for itself (optional; omitted, clients upload
                              every cell)
-      cacheMaxMemoryBytes    cap on the GPU cache of encoded tiles (optional; the server default is 16 GiB).
-                             Set it for a server that shares the GPU with training.
+      cacheMaxMemoryBytes    cap on the image cache's host memory: encoded tiles plus embeddings moved off the
+                             GPU (--cache-max-memory-bytes; optional, the server default is 8 GiB). Lower it when
+                             several model containers share one host's RAM.
 
   Without "network", a row uses backend when VIKING_BACKEND_NETWORK is set (viking-proxy is on this host
   and shares that Docker network, so nothing is published) and published otherwise (the proxy reaches the host
