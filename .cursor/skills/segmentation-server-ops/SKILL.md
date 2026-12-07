@@ -15,6 +15,12 @@ connectomes-deploy (`deploy/stacks.psd1`, stack `viking-segmentation`); this ski
 - TLS port / demo HTTP port: v3 40445/40545, sem-v1 40447/40547, latest 40449/40549.
 
 ## Redeploy one model
+Two scripts share the name: `D:\Docker\Builds\SegmentationServer\rebuild-and-start.ps1` (workstation, below) and
+`SegmentationServer\rebuild-and-start.ps1` in this repo (connectomes-deploy hosts, run by `stack.ps1 ... model`).
+Rehearse the repo one in a scratchpad layout: set `STACK_RUN_DIR`, `STACK_DATA_DIR`, `VIKING_DOMAIN` (plus
+`SEGMENTATION_UPSTREAM_HOST`, `TLS_MODE`, `SEGMENTATION_CERT_NAMES_DIR` as the case needs) and put the weights files
+under `<STACK_DATA_DIR>/models`.
+
 ```powershell
 & D:\Docker\Builds\SegmentationServer\rebuild-and-start.ps1 <prefix> -ServerRoot D:\src\git\Sam2Trainer -SkipProxy *> <scratchpad>\deploy_<prefix>.log
 ```
@@ -45,5 +51,9 @@ and a segment score around 0.9.
 ```
 docker run --rm --gpus all -v D:/src/git/Sam2Trainer:/repo -w /repo/SegmentationServer/segmentation_server --entrypoint bash viking-segmentation-server:pe-test -c "pip install -q --break-system-packages pytest pytest-asyncio hypothesis cryptography; python3 -m pytest -q -p no:cacheprovider tests"
 ```
-Run it from PowerShell, or from Git Bash with `MSYS_NO_PATHCONV=1`. Without pytest-asyncio the async tests fail.
+Run it from PowerShell, or from Git Bash with `MSYS_NO_PATHCONV=1`; anything with nested quotes goes in a scratchpad
+`.sh` mounted at `/s`. Without pytest-asyncio the async tests fail; without `--gpus all` more tests skip.
 Baseline: 4 `test_predict_options` failures that predate the move from Viking.
+- To show a new test catches the bug, run it against the old code: copy `segmentation_server` and `tests` to
+  `/tmp/old`, overwrite the file with `git show HEAD:<path>`, and run with `PYTHONPATH=/tmp/old:/repo`
+  (`prompt_encoders` is at the repo root).

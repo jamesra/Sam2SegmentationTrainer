@@ -82,3 +82,10 @@ The specs and the code are the source of truth. Session summaries are not.
 - Other sessions edit the same checkout. Stage by path, and never commit someone else's uncommitted changes.
   `git status` before committing.
 - A change that the server, the exporter or the Viking client reads also needs the `cross-repo-change` skill.
+- **A commit can be a deploy.** `docker/gallery-router/gallery.conf` is bind-mounted into the running router, so a
+  commit (or any Docker restart) loads it: on 2026-12-06 one took gallery HTTPS down for 10 hours. Hold such edits
+  for an agreed rollout.
+- **New Docker networks** on the workstation get an explicit unused `10.x` subnet (`ipam`), never Docker's choice or
+  192.168.x: a network that took 192.168.0.0/20 cut every container off SQL Server on 2026-12-07.
+- **Tests:** trainer tests run in the `sam2-trainer:dev` image; gallery tests (`annotation-gallery/tests`) with the
+  system `python`, not `.venv` (it lacks hypothesis); server tests as in `segmentation-server-ops`.
