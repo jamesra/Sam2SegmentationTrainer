@@ -26,16 +26,22 @@ Edit `D:\Docker\Run\sam2-dev\.env` if your net-mount paths differ. Defaults matc
 - `NORNIR_NET_MOUNTS_DIR_HOST=D:\Docker\Run\nornir-dev\net-mounts`
 - `NORNIR_NET_CREDS_DIR_HOST=D:\Docker\Run\nornir-dev\secrets\net-creds`
 
+The galleries also need these keys, which the example lists commented out; Compose stops with a message naming any that is unset:
+`GALLERY_SESSION_SECRET`, `VIKING_GALLERY_TEM_CLIENT_SECRET`, `VIKING_GALLERY_SEM_CLIENT_SECRET`, `VIKING_IDENTITY_URL`,
+`VIKING_IDENTITY_API_URL`, `SAM2_LOCAL_DATA_HOST_TEM` and `SAM2_LOCAL_DATA_HOST_SEM`.
+
+Python, outside the containers: the trainer needs 3.13 or later; the segmentation server installs on 3.11 or later.
+
 ## Build
 
 ```powershell
 Set-Location D:\Docker\Builds\sam2-trainer
-./rebuild-and-start.ps1 SEM      # or TEM
+& D:\src\git\Sam2Trainer\docker\docker-build.ps1 SEM      # or TEM
 ```
 
-The first argument is the modality (`TEM` or `SEM`, required unless `-SkipRecreate`). It rebuilds `sam2-trainer:dev`, then brings `cursor-dev` to that modality on the new image and starts both galleries and `gallery-router`. `cursor-dev` is started if not running and recreated only when needed (new image, or a different modality), so a rebuild that changes nothing does not interrupt a training run. If the other modality is running it asks whether to replace it. `docker build` alone would leave the old container running.
+Run it from `D:\Docker\Builds\sam2-trainer` so its machine-local `build.env` files are read (the workstation has a wrapper there, `rebuild-and-start.ps1`, that calls it). The first argument is the modality (`TEM` or `SEM`, required unless `-SkipRecreate`). It rebuilds `sam2-trainer:dev`, then brings `cursor-dev` to that modality on the new image and starts both galleries and `gallery-router`. `cursor-dev` is started if not running and recreated only when needed (new image, or a different modality), so a rebuild that changes nothing does not interrupt a training run. If the other modality is running it asks whether to replace it. `docker build` alone would leave the old container running.
 
-Options: `-SkipRecreate` tags only, `-NoCache`. If Cursor is attached, wait for reconnect or **Reopen in Container**. The wrapper is machine-local and calls `docker/docker-build.ps1`.
+Options: `-SkipRecreate` tags only, `-NoCache`. If Cursor is attached, wait for reconnect or **Reopen in Container**.
 
 Optional `--build-arg` files in that folder (Nornir names; the `example.*` template is not merged):
 

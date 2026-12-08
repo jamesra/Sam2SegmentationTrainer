@@ -292,7 +292,7 @@ data:
   # large. Turn on with data.elastic_warp=true on the command line. Validation never augments.
   elastic_warp: false
   # Validation that stays the same across runs (docs/validation_sets.md; files under {SAM2_CHECKPOINT_ROOT}/valsets,
-  # made with sam2-em-valsets). frozen_split: a name (val_v1) or a path. A NEW run starts from that split instead of
+  # made with sam2-em-valsets). frozen_split: a name (v5) or a path. A NEW run starts from that split instead of
   # building one, and locations added since it was frozen are placed by their section, so every run that names it
   # validates on the same sections. A run that already has its own split.json keeps it. null builds a split as below.
   frozen_split: null

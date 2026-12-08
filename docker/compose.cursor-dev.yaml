@@ -40,9 +40,9 @@ x-gallery-env: &gallery-env
   GALLERY_VIKING_URL: "${GALLERY_VIKING_URL:-viking://open?volumeName={volume}&location={id}}"
   GALLERY_ODATA_TEMPLATE: "${GALLERY_ODATA_TEMPLATE:-https://websvc.codepharm.net/{volume}/OData}"
   NORNIR_BUILDMANAGER_DIR: /opt/nornir-buildmanager
-  # Host-wide Identity URLs (host.env); no default, so an unset one stops the galleries at startup.
-  VIKING_IDENTITY_URL: "${VIKING_IDENTITY_URL:?set VIKING_IDENTITY_URL (the Identity issuer URL) in host.env}"
-  VIKING_IDENTITY_API_URL: "${VIKING_IDENTITY_API_URL:?set VIKING_IDENTITY_API_URL (the Identity WebApi URL) in host.env}"
+  # Identity URLs (docker/.env); no default, so an unset one stops the galleries at startup.
+  VIKING_IDENTITY_URL: "${VIKING_IDENTITY_URL:?set VIKING_IDENTITY_URL (the Identity issuer URL) in docker/.env}"
+  VIKING_IDENTITY_API_URL: "${VIKING_IDENTITY_API_URL:?set VIKING_IDENTITY_API_URL (the Identity WebApi URL) in docker/.env}"
   GALLERY_READ_PERMISSION: "${GALLERY_READ_PERMISSION:-Read}"
   GALLERY_REVIEW_PERMISSION: "${GALLERY_REVIEW_PERMISSION:-Annotate}"
   # The converter (/converter/) and gold review (/gold/) pages. Each is off when its root is empty. The roots are under the
