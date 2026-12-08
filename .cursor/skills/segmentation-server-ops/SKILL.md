@@ -46,6 +46,14 @@ and a segment score around 0.9.
 - Host folders default to `D:\Docker\cache\segmentation-<prefix>-*`. Never point a cache into the WSL disk
   (`\\wsl.localhost\Ubuntu\...`): it lives on F:, which filled up on 2026-11-21.
 - The container runs as uid 1001; a cache folder you create by hand must be writable by it.
+- Recreating a container keeps its caches: compile (`segmentation-<prefix>-inductor`, inductor/triton/autotune)
+  and tiles/embeddings (`segmentation-<prefix>-embeddings`) are per-model bind mounts under the cache root
+  (`SEGMENTATION_CACHE_DIR`, default `<STACK_DATA_DIR>/cache`). On a stack.ps1 host, recreate one model with
+  `stack viking-segmentation restart -Service <svc>` (keeps its models.json row, port and cert names; never
+  `-Remove` and re-add). To clear one model's cache: `down -Service <svc>`, then
+  `docker run --rm -v <cacheRoot>/segmentation-<prefix>-inductor:/w <server image> sh -c 'rm -rf /w/*'` (files are
+  uid 1001), then `up -Service <svc>`; the first requests recompile. Never clear the shared `segmentation-results`
+  for one model.
 
 ## Server tests
 ```
