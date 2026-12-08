@@ -25,7 +25,8 @@ dependencies = [
     # Same torch and SAM2 commit as the Dockerfile (SAM2_GIT_SHA), so a local install runs the
     # code production runs. tests/test_stub_sync.py fails if the SHA here and there drift.
     "torch>=2.14,<2.15",
-    "sam2 @ https://github.com/facebookresearch/sam2/archive/2b90b9f5ceec907a1c18123530e92e794ad901a4.tar.gz",
+    # The tarball's project is named SAM-2 (its setup.py); "sam2 @" makes pip refuse it.
+    "SAM-2 @ https://github.com/facebookresearch/sam2/archive/2b90b9f5ceec907a1c18123530e92e794ad901a4.tar.gz",
     "segmentation_grpc",
 ]
 

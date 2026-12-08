@@ -18,7 +18,7 @@ You need an NVIDIA GPU, a current driver (595 or later for the CUDA 13.2 image),
 2. From the repository root: `docker compose up -d segmentation-server`.
 3. Check it: `python Example/client_example.py --server <host>:40443 --image <png> --coordinates 100,200`.
 
-For a local run without Docker or Let's Encrypt, install both packages (`pip install -e segmentation_grpc segmentation_server[dev]`), generate a development certificate with `python -m segmentation_server.dev_cert --out ./dev-cert`, point `SSL_CERT_PATH` and `SSL_KEY_PATH` at it and run `python -m segmentation_server --tls-port 8443`. Clients then trust that certificate with `--ca-cert`.
+For a local run without Docker or Let's Encrypt, install both packages (`pip install -e segmentation_grpc -e "segmentation_server[dev]"`), generate a development certificate with `python -m segmentation_server.dev_cert --out ./dev-cert`, point `SSL_CERT_PATH` and `SSL_KEY_PATH` at it and run `python -m segmentation_server --tls-port 8443`. Clients then trust that certificate with `--ca-cert`.
 
 ## Tests
 
