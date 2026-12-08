@@ -86,6 +86,7 @@ from sam2_segmentation_trainer.data.manifest import (
     load_ignore_ids,
     move_ignored_masks,
     take_model_sized,
+    unlisted_volumes,
     volume_counts,
 )
 from sam2_segmentation_trainer.data.fulltile import cap_full_tiles, is_full_tile
@@ -1443,6 +1444,10 @@ def _run_training(cfg: DictConfig, progress: TrainingProgress) -> Path:
     volumes = list(cfg.data.volumes)
     image_size = int(cfg.data.image_size)
     _move_ignored_masks(volumes, data_dir)
+    unlisted = unlisted_volumes(volumes, data_dir)
+    if unlisted:
+        print(f"WARNING: {data_dir} also holds exported volume(s) {', '.join(unlisted)}, which are not in data.volumes "
+              f"and will not train")
     examples = index_volumes(volumes=volumes, root=data_dir, skip_missing=True)
     ignore_stamps = ignore_list_stamps(volumes, data_dir)
     missing_tiles = MissingTileFlag()

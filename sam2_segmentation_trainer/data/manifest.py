@@ -178,6 +178,23 @@ def take_model_sized(
     return kept, rejected
 
 
+def unlisted_volumes(volumes: Sequence[str], root: Path | None = None) -> list[str]:
+    """Folders under the data root that hold an exported volume (a manifest) but are not in ``volumes``.
+
+    Only ``data.volumes`` train, so a newly exported volume is otherwise ignored without a word.
+    """
+    base = root if root is not None else data_root()
+    if not base.is_dir():
+        return []
+    listed = set(volumes)
+    return sorted(
+        child.name
+        for child in base.iterdir()
+        if child.is_dir() and child.name not in listed
+        and (annotation_crops_root(child.name, base) / "manifest.jsonl").is_file()
+    )
+
+
 def index_volumes(
     volumes: Sequence[str] | None = None,
     root: Path | None = None,
