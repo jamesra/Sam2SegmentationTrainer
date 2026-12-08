@@ -101,7 +101,8 @@ class EmbeddingRamCache:
 def open_embedding_ram_cache() -> Optional[EmbeddingRamCache]:
     """The in-memory embedding cache, sized by ``SEGMENTATION_EMBEDDING_RAM_ENTRIES`` (default 4, 0 turns it off).
 
-    A 1024 window's embedding is roughly 40 to 85 MiB, so the default holds a few hundred MiB of host memory.
+    A 1024 window's embedding is 10 MiB (hiera_l: image_embed float32 4 MiB, high-res features bfloat16 6 MiB;
+    measured 2026-12-08), so the default holds about 40 MiB of host memory.
     """
     raw = os.environ.get("SEGMENTATION_EMBEDDING_RAM_ENTRIES", "").strip()
     entries = DEFAULT_RAM_ENTRIES
