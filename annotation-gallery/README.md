@@ -6,6 +6,11 @@
 # Lives beside the SAM2 trainer Compose service. Operator notes are in the
 # trainer README.
 #
+# Tests: ``python -m pytest tests`` from this folder, with the image's packages (Dockerfile ``pip install``
+# line: numpy, pillow, scipy, grpcio, protobuf, contourpy) plus pytest and hypothesis. The mask-refresh
+# import test also needs the nornir-buildmanager checkout at ``D:\src\git\nornir\nornir-buildmanager`` and
+# skips without it.
+#
 # ## Ports and TLS
 #
 # - Each gallery listens on plain HTTP ``:80`` on the compose network. HTTPS ``:443`` is bound only when
@@ -13,7 +18,7 @@
 # - ``gallery-router`` terminates TLS for the three gallery names with the ``gallery-letsencrypt`` certificate
 #   that ``annotation-gallery-certbot-renewer`` (compose profile ``letsencrypt``) renews; the renewer restarts
 #   the router. The move to viking-certs is held until the workstation has a viking-certs certificate.
-# - Identity: ``VIKING_IDENTITY_URL`` and ``VIKING_IDENTITY_API_URL`` (host-wide, no default: unset stops an
+# - Identity: ``VIKING_IDENTITY_URL`` and ``VIKING_IDENTITY_API_URL`` (in ``docker/.env``, no default: unset stops an
 #   oidc gallery at startup), and the client ``VIKING_GALLERY_<TEM|SEM>_CLIENT_ID`` / ``_CLIENT_SECRET``
 #   (in ``docker/.env``, the secret copied from the Identity host's ``secrets.env``). OIDC callback:
 #   ``GALLERY_OIDC_REDIRECT_URI``.
