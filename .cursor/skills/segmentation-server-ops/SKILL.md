@@ -53,7 +53,7 @@ docker run --rm --gpus all -v D:/src/git/Sam2Trainer:/repo -w /repo/Segmentation
 ```
 Run it from PowerShell, or from Git Bash with `MSYS_NO_PATHCONV=1`; anything with nested quotes goes in a scratchpad
 `.sh` mounted at `/s`. Without pytest-asyncio the async tests fail; without `--gpus all` more tests skip.
-Baseline: 4 `test_predict_options` failures that predate the move from Viking.
+Baseline: all pass (774, 1 skip with `--gpus all`, 2026-12-08).
 - To show a new test catches the bug, run it against the old code: copy `segmentation_server` and `tests` to
   `/tmp/old`, overwrite the file with `git show HEAD:<path>`, and run with `PYTHONPATH=/tmp/old:/repo`
   (`prompt_encoders` is at the repo root).

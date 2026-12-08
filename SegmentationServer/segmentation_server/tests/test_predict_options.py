@@ -94,7 +94,7 @@ def test_no_mask_input_by_default():
     predictor = FakePredictor(_ramp())
     _predict(_model(), predictor)
     assert len(predictor.calls) == 1
-    assert "mask_input" not in predictor.calls[0]
+    assert predictor.calls[0].get("mask_input") is None
 
 
 def test_mask_input_runs_a_second_pass_with_the_first_passes_logits():
@@ -163,11 +163,12 @@ def test_without_a_box_the_candidate_covering_the_most_clicks_wins_over_a_higher
     assert mask[20, 20] and mask[3, 25]
 
 
-def test_with_a_box_the_highest_scoring_candidate_that_covers_the_whole_box_wins():
-    small = _block(10, 10, 14, 14)
+def test_with_a_box_the_highest_scoring_candidate_with_a_pixel_inside_it_wins():
+    """select_mask: a mask need not fill the box (SAM2 leaves holes), only touch it."""
+    outside = _block(0, 0, 3, 3)
     medium = _block(6, 6, 22, 22)
     large = _block(0, 0, SIDE - 1, SIDE - 1)
-    predictor = CandidatePredictor([small, medium, large], [0.99, 0.80, 0.50])
+    predictor = CandidatePredictor([outside, medium, large], [0.99, 0.80, 0.50])
     mask, _logits, score = _model().predict_tile(
         predictor, [(12, 12)], [1], True, (SIDE, SIDE), box=(8, 8, 20, 20)
     )
@@ -176,8 +177,8 @@ def test_with_a_box_the_highest_scoring_candidate_that_covers_the_whole_box_wins
     assert predictor.calls[0]["box"].tolist() == [8, 8, 20, 20]
 
 
-def test_a_box_no_candidate_covers_is_no_match_after_exactly_one_predict():
-    predictor = CandidatePredictor([_block(10, 10, 14, 14)], [0.9])
+def test_a_box_no_candidate_touches_is_no_match_after_exactly_one_predict():
+    predictor = CandidatePredictor([_block(0, 0, 3, 3)], [0.9])
     with pytest.raises(NoMatchingMask):
         _model().predict_tile(predictor, [(12, 12)], [1], True, (SIDE, SIDE), box=(5, 5, 20, 20))
     assert len(predictor.calls) == 1
@@ -193,14 +194,15 @@ def test_a_click_no_candidate_covers_is_no_match_and_no_looser_prompt_is_tried()
 
 
 def test_a_box_is_not_dropped_to_make_a_click_fit():
-    """The old ladder retried without the box when the best mask missed the click."""
+    """The old ladder retried without the box when the best mask missed the click. Now the box's
+    mask is kept (it touches the box) and the click is forced into it."""
     predictor = PromptAwarePredictor({(True, True): _field(False)}, _field(True))
-    with pytest.raises(NoMatchingMask):
-        _model().predict_tile(
-            predictor, [CLICK, NEGATIVE], [1, 0], False, (SIDE, SIDE), box=(5, 5, 20, 20)
-        )
+    mask, _logits, _score = _model().predict_tile(
+        predictor, [CLICK, NEGATIVE], [1, 0], False, (SIDE, SIDE), box=(5, 5, 20, 20)
+    )
     assert len(predictor.calls) == 1
     assert predictor.calls[0].get("box") is not None
+    assert mask[CLICK[1], CLICK[0]]
 
 
 def test_a_box_alone_is_a_valid_prompt_and_sends_no_empty_point_arrays():
