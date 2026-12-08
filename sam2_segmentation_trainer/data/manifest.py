@@ -209,7 +209,7 @@ def index_volumes(
         if not manifest.is_file():
             raise FileNotFoundError(f"missing manifest: {manifest}")
         ignored_ids = load_ignore_ids(crops)
-        vol_examples, n_skip_ann, n_skip_mask, n_skip_ignored = _index_manifest(
+        vol_examples, n_skip_ann, n_skip_mask, n_skip_ignored, n_skip_questionable = _index_manifest(
             volume,
             crops,
             manifest,
@@ -220,6 +220,8 @@ def index_volumes(
         parts: list[str] = []
         if n_skip_ignored:
             parts.append(f"{n_skip_ignored} ignored location(s)")
+        if n_skip_questionable:
+            parts.append(f"{n_skip_questionable} Questionable-tagged location(s)")
         if skip_missing and n_skip_ann:
             parts.append(f"{n_skip_ann} missing from sidecar JSON")
         if skip_missing and n_skip_mask:
@@ -236,13 +238,14 @@ def _index_manifest(
     *,
     skip_missing: bool,
     ignored_ids: set[int] | None = None,
-) -> tuple[list[CropExample], int, int, int]:
+) -> tuple[list[CropExample], int, int, int, int]:
     image_names = list_filenames(crops / "images") if skip_missing else None
     mask_names = list_filenames(crops / "masks") if skip_missing else None
     examples: list[CropExample] = []
     skipped_missing_ann = 0
     skipped_missing_mask = 0
     skipped_ignored = 0
+    skipped_questionable = 0
     rejected = ignored_ids or set()
     with manifest.open(encoding="utf-8") as handle:
         for line_no, line in enumerate(handle, start=1):
@@ -263,6 +266,8 @@ def _index_manifest(
                 if image_path.name not in image_names or json_path.name not in image_names:
                     continue
             location_ids: Iterable[int] = rec.get("locationIds") or []
+            # Locations Viking tags Questionable (any value: Link, Outline, a username) never train.
+            questionable = {int(i) for i in rec.get("questionableIds") or []}
             downsample = int(rec.get("downsample", 1))
             z = int(rec.get("z", 0))
             rec_volume = str(rec.get("volume") or volume)
@@ -280,6 +285,9 @@ def _index_manifest(
                 loc_i = int(loc_id)
                 if loc_i in rejected:
                     skipped_ignored += 1
+                    continue
+                if loc_i in questionable:
+                    skipped_questionable += 1
                     continue
                 if present_ids is not None and loc_i not in present_ids:
                     skipped_missing_ann += 1
@@ -304,7 +312,7 @@ def _index_manifest(
                         area_frac=_area_fraction(areas.get(loc_i), tile_size),
                     )
                 )
-    return examples, skipped_missing_ann, skipped_missing_mask, skipped_ignored
+    return examples, skipped_missing_ann, skipped_missing_mask, skipped_ignored, skipped_questionable
 
 
 def volume_counts(examples: Sequence[CropExample]) -> dict[str, int]:

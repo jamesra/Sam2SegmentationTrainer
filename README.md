@@ -98,7 +98,7 @@ If the 32k dataset is not under `/storage4`, add a row to `D:\Docker\Run\nornir-
 
 Training reads RC1, RC2, RPC1, and RPC2 under `$SAM2_DATA_ROOT` (default `/data-local/current`). Each volume folder holds the export directly (flat: `{volume}/manifest.jsonl`). Older mirrors and the NAS export nest it under `{volume}/AnnotationCrops`; the trainer and gallery accept both, and the flat layout wins when a volume has a `manifest.jsonl` or `annotation_crops.sqlite`. To flatten an old version run `version-flatten <version>` (NAS scripts) or, on WSL, `TRAIN_ROOT=~/sam2-training scripts/NAS/version-flatten <version>`. Contents:
 
-- `manifest.jsonl` — index (`image` or `jpeg`, `json`, `imageKey`, `locationIds`, `downsample`, `volume`, `z`)
+- `manifest.jsonl` — index (`image` or `jpeg`, `json`, `imageKey`, `locationIds`, `downsample`, `volume`, `z`; optional `questionableIds`: locations Viking tags Questionable, any value, which never train)
 - `images/` — tile PNG/JPEG plus COCO-RLE sidecar JSON
 - `masks/` — required raster `{imageKey}_{locationId}.png` (examples without a mask PNG are skipped; no RLE fallback)
 - `overlays/` — viewing only, not used for training

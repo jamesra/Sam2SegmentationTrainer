@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import unittest
 from pathlib import Path
@@ -169,6 +171,28 @@ class ManifestSplitTests(unittest.TestCase):
             self.assertFalse(any(ex.location_id == target.location_id for ex in again))
             self.assertEqual(len(again), len(after))
             self.assertEqual(len(after), len(before) - 1)
+
+    def test_questionable_ids_drop_only_those_locations(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            crops = make_crops(root, "RC1", n=4)
+            before = index_volumes(volumes=["RC1"], root=root)
+            target = before[0]
+            manifest = crops / "manifest.jsonl"
+            rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
+            for row in rows:
+                if row["imageKey"] == target.image_key:
+                    row["questionableIds"] = [target.location_id]
+            manifest.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                after = index_volumes(volumes=["RC1"], root=root)
+            self.assertEqual(
+                sorted(ex.split_key for ex in after),
+                sorted(ex.split_key for ex in before if ex.split_key != target.split_key),
+            )
+            self.assertIn("1 Questionable-tagged location(s)", out.getvalue())
+            self.assertTrue(target.mask_path.is_file())
 
     def test_skips_examples_without_raster_mask(self) -> None:
         with TemporaryDirectory() as tmp:
