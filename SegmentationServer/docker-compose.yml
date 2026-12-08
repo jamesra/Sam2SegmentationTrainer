@@ -85,6 +85,21 @@ x-segmentation-env: &segmentation-env
   SEGMENTATION_DEBUG_DUMP: ${SEGMENTATION_DEBUG_DUMP:-}
   # 1 asks SAM2 for three candidate masks on box prompts. Off until judged on real sections.
   SEGMENTATION_BOX_MULTIMASK: ${SEGMENTATION_BOX_MULTIMASK:-0}
+  # Request limits, timeouts and the RAM embedding cache (server.py, embedding_store.py). Empty keeps the server's
+  # default; the RESOURCE_EXHAUSTED and timeout messages name the variable to raise.
+  SEGMENTATION_MAX_TILES: ${SEGMENTATION_MAX_TILES:-}
+  SEGMENTATION_MAX_MASK_TILES: ${SEGMENTATION_MAX_MASK_TILES:-}
+  SEGMENTATION_MAX_POINTS: ${SEGMENTATION_MAX_POINTS:-}
+  SEGMENTATION_MAX_SHAPES: ${SEGMENTATION_MAX_SHAPES:-}
+  SEGMENTATION_MAX_ANSWER_TILES: ${SEGMENTATION_MAX_ANSWER_TILES:-}
+  SEGMENTATION_MAX_ISLANDS: ${SEGMENTATION_MAX_ISLANDS:-}
+  SEGMENTATION_MAX_CONCURRENT_STREAMS: ${SEGMENTATION_MAX_CONCURRENT_STREAMS:-}
+  SEGMENTATION_MAX_CONCURRENT_RPCS: ${SEGMENTATION_MAX_CONCURRENT_RPCS:-}
+  SEGMENTATION_TILE_ANSWER_TIMEOUT_SECONDS: ${SEGMENTATION_TILE_ANSWER_TIMEOUT_SECONDS:-}
+  SEGMENTATION_TILE_SHARE_TIMEOUT_SECONDS: ${SEGMENTATION_TILE_SHARE_TIMEOUT_SECONDS:-}
+  SEGMENTATION_EMBEDDING_RAM_ENTRIES: ${SEGMENTATION_EMBEDDING_RAM_ENTRIES:-}
+  # OData root per volume ({volume} is replaced); empty derives it from the volume's VikingXML.
+  SEGMENTATION_ODATA_TEMPLATE: ${SEGMENTATION_ODATA_TEMPLATE:-}
   # Identity "segmentation" client: lists the annotation contexts each container is local to, so it reads their
   # tilesets itself instead of asking clients for every cell. It runs only when the client secret and
   # SEGMENTATION_IDENTITY_SERVICE are set; otherwise every cell is left to the clients, so the secret is optional
