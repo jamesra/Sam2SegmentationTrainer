@@ -285,7 +285,7 @@ sam2-em-train -benchmark model.activation_checkpointing=true model.activation_ch
 # Public: https://tem.gallery.codepharm.net, https://sem.gallery.codepharm.net; https://gallery.codepharm.net redirects to
 # the modality the trainer runs. See "Gallery hostnames, certificate and access" below.
 # Reopen in Container starts it. From the CLI:
-#   docker compose --env-file docker/.env -f docker/compose.cursor-dev.yaml up -d annotation-gallery-tem annotation-gallery-sem gallery-router
+#   docker compose --env-file docker/.env --env-file D:\Docker\Run\sam2-dev\TEM.env -f docker/compose.cursor-dev.yaml up -d annotation-gallery-tem annotation-gallery-sem gallery-router
 
 # Live progress is also published to the Nornir build dashboard when its Mosquitto
 # broker is up (nornir-docker/start-dashboard.ps1). The container uses

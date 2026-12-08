@@ -36,7 +36,7 @@ x-gallery-env: &gallery-env
   GALLERY_REQUIRE_LOGIN: "${GALLERY_REQUIRE_LOGIN:-1}"
   GALLERY_STUB_ROLE: "${GALLERY_STUB_ROLE:-review}"
   GALLERY_STUB_GRANTS: "${GALLERY_STUB_GRANTS:-}"
-  GALLERY_SESSION_SECRET: "${GALLERY_SESSION_SECRET:?set GALLERY_SESSION_SECRET (a long random string) in the shared .env}"
+  GALLERY_SESSION_SECRET: "${GALLERY_SESSION_SECRET:?set GALLERY_SESSION_SECRET (a long random string) in docker/.env}"
   GALLERY_VIKING_URL: "${GALLERY_VIKING_URL:-viking://open?volumeName={volume}&location={id}}"
   GALLERY_ODATA_TEMPLATE: "${GALLERY_ODATA_TEMPLATE:-https://websvc.codepharm.net/{volume}/OData}"
   NORNIR_BUILDMANAGER_DIR: /opt/nornir-buildmanager
@@ -157,7 +157,7 @@ services:
       - "127.0.0.1:8081:80"
     volumes:
       - type: bind
-        source: ${SAM2_LOCAL_DATA_HOST_TEM:?set SAM2_LOCAL_DATA_HOST_TEM in the shared .env (the TEM mirror)}
+        source: ${SAM2_LOCAL_DATA_HOST_TEM:?set SAM2_LOCAL_DATA_HOST_TEM in docker/.env (the TEM mirror)}
         target: /data-local
       - *nornir-buildmanager
 
@@ -174,7 +174,7 @@ services:
       - "127.0.0.1:8082:80"
     volumes:
       - type: bind
-        source: ${SAM2_LOCAL_DATA_HOST_SEM:?set SAM2_LOCAL_DATA_HOST_SEM in the shared .env (the SEM mirror)}
+        source: ${SAM2_LOCAL_DATA_HOST_SEM:?set SAM2_LOCAL_DATA_HOST_SEM in docker/.env (the SEM mirror)}
         target: /data-local
       - *nornir-buildmanager
 
