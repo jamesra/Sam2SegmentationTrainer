@@ -6,19 +6,26 @@ relatively (`from .Common import ...`, `from . import segmentation_pb2`), so the
 
 ## Regenerating
 
-After the submodule moves (`git -C gRPC_Protos log -1`), regenerate in any container that has `grpcio-tools`, e.g. the
-segmentation server's (`viking-segmentation-latest-1`; its Python is `python3`). From the repo root:
+After the submodule moves (`git -C gRPC_Protos log -1`), regenerate in a throwaway container of any image that has
+`grpcio-tools`, e.g. the segmentation server's (`viking-segmentation-server:latest`; its Python is `python3`), never in
+a running server. Save this as `regen.sh` in a scratch folder:
 
 ```
-docker exec <container> rm -rf /tmp/sp
-docker exec <container> mkdir -p /tmp/sp/Common
-docker cp gRPC_Protos/Segmentation/SAM2/segmentation.proto <container>:/tmp/sp/
-docker cp gRPC_Protos/Common/geometry.proto <container>:/tmp/sp/Common/
-docker exec -w /tmp/sp <container> python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. segmentation.proto Common/geometry.proto
-docker exec -w /tmp/sp <container> sed -i -e "s/^from Common import/from .Common import/" -e "s/^import segmentation_pb2 as/from . import segmentation_pb2 as/" segmentation_pb2.py segmentation_pb2_grpc.py
+set -e
+mkdir -p /tmp/sp/Common && cd /tmp/sp
+cp /repo/gRPC_Protos/Segmentation/SAM2/segmentation.proto .
+cp /repo/gRPC_Protos/Common/geometry.proto Common/
+python3 -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. segmentation.proto Common/geometry.proto
+sed -i -e "s/^from Common import/from .Common import/" -e "s/^import segmentation_pb2 as/from . import segmentation_pb2 as/" segmentation_pb2.py segmentation_pb2_grpc.py
+cp segmentation.proto segmentation_pb2.py segmentation_pb2_grpc.py /repo/annotation-gallery/seg_proto/
+cp Common/geometry.proto Common/geometry_pb2.py /repo/annotation-gallery/seg_proto/Common/
 ```
 
-Then copy `segmentation.proto`, `segmentation_pb2.py`, `segmentation_pb2_grpc.py`, `Common/geometry.proto` and
-`Common/geometry_pb2.py` back over the files here (run `docker cp` from PowerShell, or with `MSYS_NO_PATHCONV=1` in Git
-Bash). Update `PROTO_COMMIT` and run the gallery tests. The gallery image installs unpinned `grpcio`/`protobuf`, which
+and run it from the repo root in PowerShell (or with `MSYS_NO_PATHCONV=1` in Git Bash):
+
+```
+docker run --rm -v "${PWD}:/repo" -v <scratch folder>:/s --entrypoint bash viking-segmentation-server:latest /s/regen.sh
+```
+
+Then update `PROTO_COMMIT` and run the gallery tests. The gallery image installs unpinned `grpcio`/`protobuf`, which
 must be at least the `GRPC_GENERATED_VERSION` and protobuf version the stubs name.
