@@ -12,7 +12,9 @@ COPY gRPC_Protos/Common /src/gRPC_Protos/Common
 COPY SegmentationServer/prompt_providers /src/SegmentationServer/prompt_providers
 RUN dotnet publish /src/SegmentationServer/prompt_providers/Viking.SegmentationPrompts.Native         -c Release -r linux-x64 -o /out
 
-FROM nvidia/cuda:13.2.1-devel-ubuntu24.04
+# Build stage: CUDA devel (nvcc builds SAM2's _C extension). The runtime stage at the end copies the results onto
+# CUDA base, which drops nvcc, the CUDA dev libraries and their tools from the shipped image.
+FROM nvidia/cuda:13.2.1-devel-ubuntu24.04 AS build
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -84,13 +86,6 @@ RUN mkdir -p /home/user/.cache/torch_inductor/triton \
         /home/user/.cache/torch_inductor/autotune \
     && chown -R user:user /home/user/.cache
 
-# File capability so unprivileged `user` can bind 443. Compose also adds NET_BIND_SERVICE.
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update \
-    && apt-get install -y --no-install-recommends libcap2-bin \
-    && setcap 'cap_net_bind_service=+ep' /usr/bin/python3.13
-
 COPY SegmentationServer/segmentation_grpc/pyproject.toml \
      /home/user/segmentation_grpc/
 COPY SegmentationServer/segmentation_server/pyproject.toml \
@@ -132,6 +127,55 @@ COPY --chown=user:user prompt_encoders /home/user/shared/prompt_encoders/
 # The image fails to build when the native provider does not give the .NET tests' golden request.
 COPY --from=prompts /out/Viking.SegmentationPrompts.Native.so /home/user/native/
 RUN --mount=type=bind,from=prompts,source=/src/SegmentationServer/prompt_providers,target=/tmp/prompts     python3 /tmp/prompts/Viking.SegmentationPrompts.Native/check_native.py         /home/user/native/Viking.SegmentationPrompts.Native.so /tmp/prompts/Viking.SegmentationPrompts.Tests
+
+# Runtime stage. torch's cu132 wheels bring their own CUDA libraries and Triton its own ptxas, so CUDA base is
+# enough. Triton and inductor compile a small C launcher at run time, which needs gcc, libc6-dev and Python.h.
+FROM nvidia/cuda:13.2.1-base-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    NVIDIA_VISIBLE_DEVICES=${NVIDIA_VISIBLE_DEVICES:-all} \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics \
+    PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/home/user/.local/bin:${PATH} \
+    CUDA_HOME=/usr/local/cuda \
+    TORCH_CUDA_ARCH_LIST="8.9 9.0 10.0 12.0+PTX" \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_ROOT_USER_ACTION=ignore \
+    PYTHONUNBUFFERED=1 \
+    SAM2_CHECKPOINT=/home/user/checkpoints/sam2.1_hiera_large.pt \
+    TORCHINDUCTOR_CACHE_DIR=/home/user/.cache/torch_inductor \
+    TORCHINDUCTOR_FX_GRAPH_CACHE=1 \
+    TRITON_CACHE_DIR=/home/user/.cache/torch_inductor/triton \
+    TORCHINDUCTOR_PERSISTENT_AUTOTUNE_DIR=/home/user/.cache/torch_inductor/autotune
+
+# File capability so unprivileged `user` can bind 443. Compose also adds NET_BIND_SERVICE.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates curl gpg \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xF23C5A6CF475977595C89F51BA6932366A755776' \
+        | gpg --dearmor -o /etc/apt/keyrings/deadsnakes.gpg \
+    && echo 'deb [signed-by=/etc/apt/keyrings/deadsnakes.gpg] https://ppa.launchpadcontent.net/deadsnakes/ppa/ubuntu noble main' \
+        > /etc/apt/sources.list.d/deadsnakes.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        python3.13 python3.13-dev gcc libc6-dev libcap2-bin \
+    && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.13 1 \
+    && setcap 'cap_net_bind_service=+ep' /usr/bin/python3.13 \
+    && useradd -ms /bin/bash user
+
+COPY --from=build /usr/local/lib/python3.13 /usr/local/lib/python3.13
+COPY --from=build /usr/local/bin /usr/local/bin
+COPY --from=build /home/user /home/user
+# The same owners as the build stage: the caches and the sources it copied with --chown are the user's.
+RUN chown user:user /home/user \
+    && chown -R user:user /home/user/.cache /home/user/gRPC_Protos /home/user/segmentation_grpc \
+        /home/user/segmentation_server/segmentation_server /home/user/shared
+
+WORKDIR /home/user
 
 EXPOSE 443
 # Debug ports. They accept connections only in an image built with INSTALL_DEBUG_TOOLS=true.
