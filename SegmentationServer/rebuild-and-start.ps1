@@ -299,7 +299,7 @@ foreach ($r in $rows | Where-Object { (Get-RowNetwork $_) -eq 'macvlan' }) {
     $dhcpName = Get-RowValue $r 'dhcpHostname' "segmentation-$($r.prefix)"
     [void]$y.AppendLine('')
     [void]$y.AppendLine("  segmentation-net-$($r.prefix):")
-    [void]$y.AppendLine('    image: ${SEGMENTATION_NET_IMAGE:-alpine:3.20}')
+    [void]$y.AppendLine('    image: ${SEGMENTATION_NET_IMAGE:-alpine:3.24}')
     [void]$y.AppendLine('    restart: unless-stopped')
     [void]$y.AppendLine('    entrypoint: ["/bin/sh", "/usr/local/bin/segmentation-net.sh"]')
     [void]$y.AppendLine('    networks:')

@@ -37,8 +37,21 @@ x-segmentation-common: &segmentation-common
   # VIKING_SEGMENTATION_IMAGE runs a published image instead.
   image: ${VIKING_SEGMENTATION_IMAGE:-viking-segmentation-server:latest}
   restart: unless-stopped
+  # Only the capability the image's python3.13 file capability names. no-new-privileges ignores that file capability,
+  # but Docker's per-container net.ipv4.ip_unprivileged_port_start=0 still lets the user bind 443 (tested 2026-12-09).
+  cap_drop:
+    - ALL
   cap_add:
     - NET_BIND_SERVICE
+  security_opt:
+    - no-new-privileges:true
+  # About 150 processes and threads at rest, 258 during the first torch.compile (2026-12-09).
+  pids_limit: 4096
+  logging:
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "3"
   gpus: all
   # The server runs as uid/gid 1001 and reads /tls/privkey.pem, which viking-certs makes root:TLS_KEY_GID 640
   # when that is set. Unset, the default is the server's own group, which changes nothing.

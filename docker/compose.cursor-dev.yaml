@@ -26,6 +26,17 @@ x-gallery: &gallery
   image: nornir-annotation-gallery:latest
   restart: unless-stopped
   user: "${SAM2_DATA_UID:-1000}:${SAM2_DATA_GID:-1000}"
+  # Non-root, so it holds no capabilities to lose; these only keep it that way. About 64 threads at rest (2026-12-09).
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 1024
+  logging: &rotated-logs
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "3"
 
 x-gallery-env: &gallery-env
   GALLERY_HOST: "0.0.0.0"
@@ -185,6 +196,9 @@ services:
     container_name: gallery-router
     image: nginx:1.30-alpine
     restart: unless-stopped
+    # About 33 processes at rest (2026-12-09).
+    pids_limit: 512
+    logging: *rotated-logs
     depends_on:
       - annotation-gallery-tem
       - annotation-gallery-sem
