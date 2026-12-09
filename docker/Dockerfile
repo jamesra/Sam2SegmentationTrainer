@@ -23,6 +23,7 @@ RUN echo 'debconf debconf/frontend select Noninteractive' | debconf-set-selectio
 
 RUN set -x \
     && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         apt-transport-https ca-certificates \
         git curl wget ca-certificates \
@@ -46,8 +47,9 @@ RUN curl -sS https://bootstrap.pypa.io/get-pip.py | python3.13 \
 
 # CUDA 13.2 wheels must be installed before SAM2 so pip does not pull a CPU/default torch.
 # Match nvcc in this image to PyTorch's cu132 index (SAM2 builds a CUDA extension).
+# Pinned so a rebuild never changes torch silently (James chose 2.15, q001299, 2026-12-09).
 RUN pip install --no-cache-dir \
-        torch torchvision \
+        torch==2.15.0 torchvision==0.29.2 \
         --index-url https://download.pytorch.org/whl/cu132
 
 # Declare immediately before use so --build-arg SAM2_GIT_SHA does not bust the torch layer.
@@ -56,7 +58,7 @@ RUN git clone https://github.com/facebookresearch/sam2.git /opt/sam2 \
     && git -C /opt/sam2 checkout "$SAM2_GIT_SHA" \
     && pip install --no-cache-dir -e /opt/sam2 -v \
     && pip install --no-cache-dir -e "/opt/sam2[dev]" \
-    && pip install --no-cache-dir albumentations scipy
+    && pip install --no-cache-dir albumentations scipy "pillow>=13"
 
 # TensorBoard PYTORCH_PROFILER tab. Separate layer so this does not rebuild SAM2.
 RUN pip install --no-cache-dir torch-tb-profiler
