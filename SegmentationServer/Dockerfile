@@ -32,6 +32,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' \
         > /etc/apt/apt.conf.d/keep-cache \
     && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl gpg \
     && curl -fsSL 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xF23C5A6CF475977595C89F51BA6932366A755776' \
@@ -50,7 +51,8 @@ WORKDIR /home/user
 # Declared immediately above this RUN so a SAM2 SHA bump does not re-download torch.
 ARG TORCH_CUDA_INDEX=https://download.pytorch.org/whl/cu132
 RUN --mount=type=cache,target=/root/.cache/pip \
-    python3 -m pip install torch==2.14.0 torchvision==0.29.0 --index-url "$TORCH_CUDA_INDEX"
+    python3 -m pip install torch==2.14.1 torchvision==0.29.2 --index-url "$TORCH_CUDA_INDEX" \
+    && python3 -m pip install --upgrade "setuptools>=84.1"
 
 # Only the Hiera-L weights the server loads. download_ckpts.sh pulls ~3 GB of unused sizes.
 ARG SAM2_CHECKPOINT_URL=https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt

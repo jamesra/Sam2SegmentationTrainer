@@ -314,7 +314,7 @@ source (Identity) or a loadable provider, `SegmentLocation` is `UNIMPLEMENTED`; 
 
 ## GPU / CUDA
 
-The Docker image is `nvidia/cuda:13.2.1-devel-ubuntu24.04` with `torch==2.14.0+cu132` and `torchvision==0.29.0`. It is built for **Ada sm_89 and later** (RTX 4500 Ada, RTX 40, L40, Hopper, Blackwell). Host NVIDIA driver must be **595+** or the container will not start.
+The Docker image is `nvidia/cuda:13.2.1-devel-ubuntu24.04` with `torch==2.14.1+cu132` and `torchvision==0.29.2`. It is built for **Ada sm_89 and later** (RTX 4500 Ada, RTX 40, L40, Hopper, Blackwell). Host NVIDIA driver must be **595+** or the container will not start.
 
 This is not RTX A4500 (Ampere sm_86). Ampere, Turing, and older GPUs are not compile targets.
 
