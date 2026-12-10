@@ -383,6 +383,73 @@ def test_identity_options_need_endpoint_secret_and_name(monkeypatch) -> None:
     assert options is not None and options.api_endpoint == "https://identity.example/" and options.client_id == "segmentation"
 
 
+@pytest.mark.parametrize(
+    ("identity_url", "api_url", "accepted"),
+    [
+        ("http://identity.example/", "", False),
+        ("https://identity.example/", "http://identity.example/api/", False),
+        ("https://identity.example/", "https://identity.example/api/", True),
+        ("http://localhost:5000/", "", True),
+        ("http://127.0.0.1:5000/", "http://[::1]:5001/", True),
+        ("ftp://identity.example/", "", False),
+    ],
+)
+def test_identity_options_refuse_a_plain_http_identity_url_except_loopback(
+    monkeypatch, identity_url: str, api_url: str, accepted: bool
+) -> None:
+    monkeypatch.setenv("VIKING_IDENTITY_URL", identity_url)
+    monkeypatch.setenv("VIKING_IDENTITY_API_URL", api_url)
+    monkeypatch.setenv("VIKING_SEGMENTATION_CLIENT_SECRET", "s")
+    monkeypatch.setenv("SEGMENTATION_IDENTITY_SERVICE", "seg")
+
+    assert (IdentityOptions.from_env() is not None) == accepted
+
+
+def test_identity_calls_follow_no_redirect() -> None:
+    import http.server
+    import threading
+    import urllib.error
+
+    from segmentation_server.identity_client import _http_call
+
+    target_hits: list = []
+
+    class Target(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            target_hits.append(self.headers.get("Authorization"))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"[]")
+
+        def log_message(self, *args) -> None:
+            pass
+
+    target = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Target)
+
+    class Redirector(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{target.server_address[1]}/elsewhere")
+            self.end_headers()
+
+        def log_message(self, *args) -> None:
+            pass
+
+    redirector = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redirector)
+    servers = (target, redirector)
+    for server in servers:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as raised:
+            _http_call(f"http://127.0.0.1:{redirector.server_address[1]}/api", None, {"Authorization": "Bearer tok"})
+        assert raised.value.code == 302
+        assert target_hits == []
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+
+
 def test_the_cache_key_separates_mosaic_from_volume() -> None:
     mosaic, volume = (_coord(space=space).key for space in (MOSAIC, VOLUME))
 

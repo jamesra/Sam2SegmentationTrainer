@@ -8,11 +8,15 @@ IdentityAssignmentClient (Servers/GrpcSectionCorrectionService).
 The list is refreshed every ``refresh_seconds``, and sooner (at most once a minute) when a stream names a context
 the last list did not have, so a context made local in Identity is picked up without a restart. A failed refresh
 keeps the previous list.
+
+The client secret and the token travel only over https (a plain-http Identity URL is accepted for a loopback host
+only), and the calls follow no redirects, so neither can be forwarded to another address.
 """
 
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import os
@@ -48,12 +52,38 @@ class LocalContext:
     database_default_context_id: int = 0
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuses every redirect: urllib would otherwise copy the Authorization header to the new address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        return None  # urllib then raises HTTPError with the 3xx status
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def _http_call(url: str, form: Optional[Dict[str, str]], headers: Dict[str, str]) -> bytes:
     data = urllib.parse.urlencode(form).encode("ascii") if form is not None else None
     headers = {"User-Agent": USER_AGENT, **headers}
     request = urllib.request.Request(url, data=data, headers=headers, method="POST" if form is not None else "GET")
-    with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+    with _OPENER.open(request, timeout=_TIMEOUT_SECONDS) as response:
         return response.read()
+
+
+def is_secure_identity_url(url: str) -> bool:
+    """True for an https URL, or a plain-http one whose host is loopback (tests, a local Identity)."""
+    parts = urllib.parse.urlsplit(url)
+    scheme = parts.scheme.lower()
+    if scheme == "https":
+        return bool(parts.hostname)
+    if scheme != "http" or not parts.hostname:
+        return False
+    if parts.hostname.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(parts.hostname).is_loopback
+    except ValueError:
+        return False
 
 
 def _with_slash(url: str) -> str:
@@ -71,15 +101,22 @@ class IdentityOptions:
     @classmethod
     def from_env(cls) -> Optional["IdentityOptions"]:
         """The options from ``VIKING_IDENTITY_URL``, ``VIKING_SEGMENTATION_CLIENT_SECRET`` and
-        ``SEGMENTATION_IDENTITY_SERVICE``, or None when any of the three is unset."""
+        ``SEGMENTATION_IDENTITY_SERVICE``, or None when any of the three is unset, or when an Identity URL is not
+        https (see :func:`is_secure_identity_url`)."""
         endpoint = os.environ.get("VIKING_IDENTITY_URL", "").strip()
         secret = os.environ.get("VIKING_SEGMENTATION_CLIENT_SECRET", "").strip()
         name = os.environ.get("SEGMENTATION_IDENTITY_SERVICE", "").strip()
         if not (endpoint and secret and name):
             return None
+        api_endpoint = os.environ.get("VIKING_IDENTITY_API_URL", "").strip() or endpoint
+        for variable, url in (("VIKING_IDENTITY_URL", endpoint), ("VIKING_IDENTITY_API_URL", api_endpoint)):
+            if not is_secure_identity_url(url):
+                logger.error("%s is not an https URL; Identity is off, so the client secret is never sent in clear",
+                             variable)
+                return None
         return cls(
             endpoint=endpoint,
-            api_endpoint=os.environ.get("VIKING_IDENTITY_API_URL", "").strip() or endpoint,
+            api_endpoint=api_endpoint,
             client_id=os.environ.get("VIKING_SEGMENTATION_CLIENT_ID", "").strip() or DEFAULT_CLIENT_ID,
             client_secret=secret,
             service_name=name,
