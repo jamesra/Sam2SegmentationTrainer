@@ -1686,3 +1686,20 @@ def test_spa_scroll_keeps_drawn_cards_and_the_card_cache_is_by_pixels() -> None:
     cache_set = js.split("function cacheSet", 1)[1].split("function blit", 1)[0]
     assert "overlayCachePixels > CACHE_MAX_PIXELS" in cache_set
     assert "CACHE_MAX " not in js
+
+
+def test_head_answers_like_get_without_a_body(httpd: tuple[str, int]) -> None:
+    """Uptime checks send HEAD: same status and headers as GET, no body, and the connection still works after."""
+    for path in ("/health", "/", "/login"):
+        got = HTTPConnection(httpd[0], httpd[1], timeout=5)
+        got.request("GET", path)
+        expected = got.getresponse()
+        expected_body = expected.read()
+        head = HTTPConnection(httpd[0], httpd[1], timeout=5)
+        head.request("HEAD", path)
+        response = head.getresponse()
+        assert response.status == expected.status != 501
+        assert response.getheader("Content-Length") == expected.getheader("Content-Length")
+        assert response.getheader("Location") == expected.getheader("Location")
+        assert response.read() == b""
+        assert expected_body or expected.status in (301, 302)

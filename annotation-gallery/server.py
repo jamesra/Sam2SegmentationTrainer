@@ -703,6 +703,16 @@ def is_ai_bot(user_agent: str) -> bool:
     return any(marker in lowered for marker in AI_BOT_MARKERS)
 
 
+class _DiscardBody:
+    """A response stream that drops what is written to it (the body of a HEAD answer)."""
+
+    def write(self, data: bytes) -> int:
+        return len(data)
+
+    def flush(self) -> None:
+        pass
+
+
 class GalleryHandler(BaseHTTPRequestHandler):
     """HTTP API + static SPA. Does not spawn nornir-build."""
 
@@ -712,6 +722,18 @@ class GalleryHandler(BaseHTTPRequestHandler):
         # Keep every response out of search indexes and AI training sets.
         self.send_header("X-Robots-Tag", "noindex, nofollow, noarchive, noimageindex, noai, noimageai")
         super().end_headers()
+        if getattr(self, "_head_only", False):
+            self.wfile = _DiscardBody()
+
+    def do_HEAD(self) -> None:
+        """Uptime checks and proxies send HEAD: answer as GET does (same status and headers), without the body."""
+        real_wfile = self.wfile
+        self._head_only = True
+        try:
+            self.do_GET()
+        finally:
+            self._head_only = False
+            self.wfile = real_wfile
 
     def _refuse_bots(self, path: str) -> bool:
         """Serve robots.txt; answer 403 to self-identified AI crawlers."""
