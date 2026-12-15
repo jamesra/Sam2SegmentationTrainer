@@ -12,7 +12,8 @@ connectomes-deploy (`deploy/stacks.psd1`, stack `viking-segmentation`); this ski
 - Config: `D:\Docker\Builds\SegmentationServer\models.json` (not in a repo; no commit). One row per model: `prefix`,
   `model` (under `D:\Docker\Run\segmentation-server`), `port`, optional `embeddingCacheDir`/`embeddingCacheMaxBytes`.
 - Compose project `viking`; containers `viking-segmentation-<prefix>-1`.
-- TLS port / demo HTTP port: v3 40445/40545, sem-v1 40447/40547, latest 40449/40549.
+- TLS port / demo HTTP port: v3 40445/40545, sem-v1 40447/40547, latest 40449/40549. The demo port is published on
+  127.0.0.1 only (James, q001326), so the demo API is reachable from the workstation itself.
 
 ## Redeploy one model
 Two scripts share the name: `D:\Docker\Builds\SegmentationServer\rebuild-and-start.ps1` (workstation, below) and
@@ -24,7 +25,9 @@ under `<STACK_DATA_DIR>/models`.
 ```powershell
 & D:\Docker\Builds\SegmentationServer\rebuild-and-start.ps1 <prefix> -ServerRoot D:\src\git\Sam2Trainer -SkipProxy *> <scratchpad>\deploy_<prefix>.log
 ```
-- About 20 s of downtime for that model only; the others keep running.
+- About 20-50 s of downtime for that model only; the others keep running. If `compose up` fails with "port is already
+  in use" (Docker Desktop is slow to release the old binding), the container is left `Created`: run
+  `docker start viking-segmentation-<prefix>-1`, retrying every 5 s for a minute.
 - Wait for health with a poll loop (a bare `Start-Sleep` is blocked):
   `while ((docker ps --filter name=viking-segmentation-<prefix> --format '{{.Status}}') -notmatch 'healthy\)') { [Threading.Thread]::Sleep(5000) }`
 - Then check the log: `docker logs viking-segmentation-<prefix>-1 2>&1 | Select-String 'Embedding disk cache|Result cache|Tile store|Permission'`.
@@ -57,11 +60,11 @@ and a segment score around 0.9.
 
 ## Server tests
 ```
-docker run --rm --gpus all -v D:/src/git/Sam2Trainer:/repo -w /repo/SegmentationServer/segmentation_server --entrypoint bash viking-segmentation-server:pe-test -c "pip install -q --break-system-packages pytest pytest-asyncio hypothesis cryptography; python3 -m pytest -q -p no:cacheprovider tests"
+docker run --rm --gpus all -v D:/src/git/Sam2Trainer:/repo -w /repo/SegmentationServer/segmentation_server --entrypoint bash viking-segmentation-server:latest -c "pip install -q --break-system-packages pytest pytest-asyncio hypothesis cryptography; python3 -m pytest -q -p no:cacheprovider tests"
 ```
 Run it from PowerShell, or from Git Bash with `MSYS_NO_PATHCONV=1`; anything with nested quotes goes in a scratchpad
 `.sh` mounted at `/s`. Without pytest-asyncio the async tests fail; without `--gpus all` more tests skip.
-Baseline: all pass (774, 1 skip with `--gpus all`, 2026-12-08).
+Baseline: all pass (781, 1 skip with `--gpus all`, 2026-12-14).
 - To show a new test catches the bug, run it against the old code: copy `segmentation_server` and `tests` to
   `/tmp/old`, overwrite the file with `git show HEAD:<path>`, and run with `PYTHONPATH=/tmp/old:/repo`
   (`prompt_encoders` is at the repo root).
