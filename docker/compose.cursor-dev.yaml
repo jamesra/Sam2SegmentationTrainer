@@ -82,6 +82,10 @@ services:
       args:
         SAM2_GIT_SHA: ${SAM2_GIT_SHA:-2b90b9f5ceec907a1c18123530e92e794ad901a4}
     image: sam2-trainer:dev
+    # Start again after a reboot (James, q002059, 2026-12-16), so TensorBoard comes back. Docker restarts the container
+    # with the config it was created with, so create it with the net-mounts override (path B) for /storage4 to mount
+    # at boot too. If the NAS isn't reachable yet, the mount step exits 1 and Docker retries until it is.
+    restart: unless-stopped
     working_dir: /workspace
     stdin_open: true
     tty: true
