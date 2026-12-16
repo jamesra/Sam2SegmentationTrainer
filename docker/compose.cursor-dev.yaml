@@ -190,8 +190,8 @@ services:
       - *nornir-buildmanager
 
   # TLS front door and the gallery.codepharm.net redirect. Config: gallery-router/gallery.conf. The active
-  # modality file is written by run-cursor-dev.ps1 / docker-build.ps1. Host 8080 -> :80 (plain HTTP, redirects),
-  # host 8442 -> :443 (the reverse proxy's stream passes SNI for all three names here).
+  # modality file is written by run-cursor-dev.ps1 / docker-build.ps1. Host 8442 -> :443 (the reverse proxy's stream
+  # passes SNI for all three names here). No plain HTTP since 2026-12-16 (James: "Turn off port 80 on the gallery").
   gallery-router:
     container_name: gallery-router
     image: nginx:1.30-alpine
@@ -203,7 +203,6 @@ services:
       - annotation-gallery-tem
       - annotation-gallery-sem
     ports:
-      - "${GALLERY_ROUTER_HTTP_PUBLISH:-8080:80}"
       - "${GALLERY_ROUTER_HTTPS_PUBLISH:-8442:443}"
     volumes:
       - type: bind
