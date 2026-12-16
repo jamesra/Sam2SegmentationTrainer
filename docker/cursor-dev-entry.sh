@@ -179,6 +179,27 @@ ensure_tensorboard() {
   echo "cursor-dev-entry: tensorboard started pid=$(cat "${pidfile}") plugins=${plugin_stamp} logdir=${logdir} :${port} -> http://localhost:${host_port}"
 }
 
+# The gallery's re-score queue (card_scores --serve), started with the container so a reboot doesn't stop it (James,
+# 2026-12-16). Only when the modality env file sets SAM2_CARD_SCORER_CHECKPOINT (e.g. best:sam2_em_v5); unset: off.
+# CPU only, so it never takes GPU memory from training. Log: $SAM2_OUTPUT_ROOT/_card_scorer/score.log (appended).
+ensure_card_scorer() {
+  local checkpoint="${SAM2_CARD_SCORER_CHECKPOINT:-}"
+  local dir="${SAM2_OUTPUT_ROOT:-/outputs}/_card_scorer"
+  if [[ -z "${checkpoint}" ]]; then
+    return 0
+  fi
+  if pgrep -f 'card_score[s] .*--serve' >/dev/null 2>&1; then
+    echo "cursor-dev-entry: card scorer already running"
+    return 0
+  fi
+  mkdir -p "${dir}"
+  echo "=== container start $(date -u +%Y-%m-%dT%H:%M:%SZ): card scorer ${checkpoint}" >>"${dir}/score.log"
+  # -u: unbuffered, so score.log shows progress as it happens (a block-buffered log lost a killed run's output).
+  (cd "${dir}" && nohup python -u -m sam2_segmentation_trainer.card_scores \
+    --checkpoint "${checkpoint}" --serve --device cpu >>score.log 2>&1 &)
+  echo "cursor-dev-entry: card scorer started (${checkpoint}, cpu) log=${dir}/score.log"
+}
+
 if [[ "${SAM2_CURSOR_DEV_SETUP_ONLY:-}" == "1" ]]; then
   install_editables
   ensure_pytest
@@ -196,6 +217,7 @@ ensure_pytest
 install_nornir_mqtt
 ensure_checkpoint
 ensure_tensorboard
+ensure_card_scorer
 
 if [[ $# -eq 0 ]]; then
   set -- bash

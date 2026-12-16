@@ -113,6 +113,8 @@ services:
       # In-container TensorBoard port (compose publishes host 8060:6006).
       SAM2_TENSORBOARD_PORT: "6006"
       SAM2_TENSORBOARD_HOST_PORT: "8060"
+      # Card scorer for the gallery's re-score queue, started by cursor-dev-entry.sh when set (TEM.env or SEM.env).
+      SAM2_CARD_SCORER_CHECKPOINT: ${SAM2_CARD_SCORER_CHECKPOINT:-}
       # Publish training progress to the shared dashboard broker (nornir-docker/compose.dashboard.yaml).
       # host.docker.internal reaches the host-published Mosquitto port from the container.
       NORNIR_MQTT_HOST: ${NORNIR_MQTT_HOST:-host.docker.internal}
