@@ -1,6 +1,6 @@
 ---
 description: Prompts at serve time must be built by the trainer's own encoder (annotation_crops.prompt_encoding) with the same constants; any change to how a prompt is encoded bumps PROMPT_ENCODING_VERSION. Lists the known serve-time mismatches.
-globs: prompt_encoders/**, annotation_crops/prompt_encoding.py, sam2_segmentation_trainer/data/prompts.py, sam2_segmentation_trainer/data/dataset.py, sam2_segmentation_trainer/data/circle_seed_trust.py, sam2_segmentation_trainer/encoding_record.py, sam2_segmentation_trainer/export_serve.py, docs/*plan*.md, docs/depth_relative_trust.md
+globs: prompt_encoders/**, annotation_crops/prompt_encoding.py, sam2_segmentation_trainer/data/prompts.py, sam2_segmentation_trainer/data/dataset.py, sam2_segmentation_trainer/data/circle_seed_trust.py, sam2_segmentation_trainer/encoding_record.py, sam2_segmentation_trainer/export_serve.py, SegmentationServer/segmentation_server/segmentation_server/tile_source.py, docs/*plan*.md, docs/depth_relative_trust.md
 alwaysApply: false
 ---
 
@@ -21,6 +21,17 @@ finished until the other side matches it.
 - **New prompt kinds need both sides.** Before adding a prompt kind on either side, define its encoding here and
   train a family for it. Carried circles and polygons (`MASK_ROLE_CARRIED` in Viking's
   `docs/proposals/segmentation-proto-circle-seeds.md`) are one example; continuation windows are another.
+
+**Tiles the server reads itself must be the client's pixels.** The serving side encodes prompts as training does; the
+same holds for the image it segments. When the server draws a tile from a tileset instead of taking the client's upload
+(`tile_source.py`), the pixels must match what the client would have uploaded for the same cache key (volume, section,
+channel, transform, space, downsample, row, column), exactly. If the server cannot guarantee that for a request (a
+space or transform it does not reproduce, a blended or coloured channel, a user contrast setting, a missing pyramid
+level), it asks the client and does not approximate: a tile cached under one key must never hold different pixels from
+two sources, because every later request on that key then answers from a mix. Accuracy comes before speed here.
+Known gaps today: the server ignores the `transform` string and draws from the VikingXML tileset's own placement, and
+it maps quantized tiles through the section's Auto window and gamma, not through a user-adjusted contrast. Check both
+against a real client capture before widening what the server reads.
 
 ## Known mismatches (found 2026-11-05, not fixed)
 
