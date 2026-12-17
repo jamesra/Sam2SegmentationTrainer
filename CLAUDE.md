@@ -11,6 +11,10 @@ The rules and skills for this repo are authored for Cursor and live in `.cursor/
 truth; this file links to them instead of copying them, so edits in `.cursor/` apply to both tools.
 User-level rules are imported from `~/.claude/CLAUDE.md` (which links `~/.cursor/rules`).
 
+**Where things run and who depends on them** (dev box containers, the public path, build2, which copy of the training
+sets and approvals is authoritative): `docs/where-things-run.md`. Read it before restarting, recreating or moving a
+container.
+
 ## Path-scoped rules (loaded automatically from `.claude/rules/`)
 
 Each `.cursor/rules/*.mdc` rule with `globs:` is mirrored into `.claude/rules/<name>.md` with a `paths:` list, so Claude
