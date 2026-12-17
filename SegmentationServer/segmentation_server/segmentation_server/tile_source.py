@@ -42,6 +42,8 @@ CELL = 1024
 DEFAULT_VOLUME_REFRESH_SECONDS = 3600.0
 # A VikingXML that could not be read is not asked for again until this has passed; its cells go to the client meanwhile.
 DEFAULT_FAILURE_RETRY_SECONDS = 120.0
+# The retry interval doubles with each failure in a row, up to this.
+MAX_FAILURE_RETRY_SECONDS = 3600.0
 DEFAULT_FETCH_WORKERS = 16
 _TIMEOUT_SECONDS = 30.0
 
@@ -126,6 +128,8 @@ class VikingTilesetSource:
         self._volume_locks: Dict[str, asyncio.Lock] = {}
         # When each VikingXML last failed to read; cleared by the next good read.
         self._failures: Dict[str, float] = {}
+        # Failed reads in a row per VikingXML (cleared with the failure).
+        self._failure_counts: Dict[str, int] = {}
         self._loads: Dict[str, "asyncio.Task[Optional[VikingVolume]]"] = {}
         self._pool = futures.ThreadPoolExecutor(max_workers=max(1, fetch_workers), thread_name_prefix="tile-source")
 
@@ -137,13 +141,20 @@ class VikingTilesetSource:
     async def _get(self, url: str) -> Optional[bytes]:
         return await asyncio.get_running_loop().run_in_executor(self._pool, self._http_get, url)
 
+    def _retry_seconds(self, url: str) -> float:
+        """How long ``url`` stays unasked after its last failed read: ``failure_retry_seconds``, doubled for each further
+        failure in a row up to ``MAX_FAILURE_RETRY_SECONDS``. A dead address (an RC2 VikingXML timed out every 150 s for a
+        week in 2026-12) is then tried a few times an hour, not every few minutes."""
+        failures = max(1, self._failure_counts.get(url, 1))
+        return min(self._failure_retry_seconds * 2 ** (failures - 1), max(self._failure_retry_seconds, MAX_FAILURE_RETRY_SECONDS))
+
     def _known(self, url: str) -> Tuple[Optional[VikingVolume], bool]:
         """``(volume, current)`` without reading: the volume is None when the VikingXML is unread or its last read failed
         less than ``failure_retry_seconds`` ago; ``current`` is False when it is due to be read."""
         now = self._time_fn()
         failed = self._failures.get(url)
         if failed is not None:
-            return None, now - failed < self._failure_retry_seconds
+            return None, now - failed < self._retry_seconds(url)
         cached = self._volumes.get(url)
         if cached is None:
             return None, False
@@ -167,15 +178,17 @@ class VikingTilesetSource:
                     raise ValueError("not found")
                 volume = await asyncio.get_running_loop().run_in_executor(self._pool, parse_viking_xml, data, url)
             except Exception as e:
+                self._failure_counts[url] = self._failure_counts.get(url, 0) + 1
+                self._failures[url] = self._time_fn()
                 logger.warning(
                     "VikingXML %s could not be read (%s); clients send its cells for the next %.0f s",
                     url,
                     e,
-                    self._failure_retry_seconds,
+                    self._retry_seconds(url),
                 )
-                self._failures[url] = self._time_fn()
                 return None
             self._failures.pop(url, None)
+            self._failure_counts.pop(url, None)
             self._volumes[url] = (volume, self._time_fn())
             logger.info("VikingXML %s: volume %s, %d sections", url, volume.name, len(volume.sections))
             return volume
@@ -279,5 +292,9 @@ def open_tile_source() -> Optional[VikingTilesetSource]:
     if options is None:
         logger.info("Tile source off: Identity is not configured, so clients upload every cell")
         return None
-    logger.info("Tile source on: reading tilesets of the contexts local to %s", options.service_name)
+    logger.info(
+        "Tile source on for %s: it reads plain mosaic-space cells only. Cells in volume space (the clients' usual "
+        "space) are still sent by the client; GetHeldTiles counts them as missing.",
+        options.service_name,
+    )
     return VikingTilesetSource(IdentityAssignments(options))

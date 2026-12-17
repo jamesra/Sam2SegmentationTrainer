@@ -83,3 +83,44 @@ def test_release_drops_the_host_copy() -> None:
 def test_restore_without_a_host_copy_is_an_error() -> None:
     with pytest.raises(ValueError):
         _model().restore(FakePredictor())
+
+
+def _cuda_model(monkeypatch, free: int, reserved: int, allocated: int) -> SegmentationModel:
+    """A model whose device reports CUDA memory as given (card free bytes, bytes this process reserves and allocates)."""
+    from types import SimpleNamespace
+
+    model = SegmentationModel.__new__(SegmentationModel)
+    model.device = SimpleNamespace(type="cuda")
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (free, 24 * 1024**3))
+    monkeypatch.setattr(torch.cuda, "memory_reserved", lambda: reserved)
+    monkeypatch.setattr(torch.cuda, "memory_allocated", lambda: allocated)
+    return model
+
+
+GB = 1024**3
+
+
+def test_pressure_clears_once_dropped_embeddings_are_reusable_blocks(monkeypatch) -> None:
+    # Shared card: training holds the rest, so the card's own free figure stays at 0.6 GB. The server dropped its
+    # embeddings (blocks stay reserved for reuse): 1.5 GB reserved but unused is room for the next one.
+    model = _cuda_model(monkeypatch, free=int(0.6 * GB), reserved=int(3.0 * GB), allocated=int(1.5 * GB))
+    assert not model.gpu_memory_under_pressure()
+
+
+def test_pressure_holds_when_neither_the_card_nor_the_allocator_has_room(monkeypatch) -> None:
+    model = _cuda_model(monkeypatch, free=int(0.3 * GB), reserved=int(2.0 * GB), allocated=int(1.8 * GB))
+    assert model.gpu_memory_under_pressure()
+
+
+def test_the_reserve_does_not_scale_with_the_card(monkeypatch) -> None:
+    # 1.5 GB free on a 24 GB card is enough: the old reserve (10% of the card, 2.4 GB) called this pressure.
+    model = _cuda_model(monkeypatch, free=int(1.5 * GB), reserved=int(2.0 * GB), allocated=int(2.0 * GB))
+    assert not model.gpu_memory_under_pressure()
+
+
+def test_cpu_has_no_pressure() -> None:
+    from types import SimpleNamespace
+
+    model = SegmentationModel.__new__(SegmentationModel)
+    model.device = SimpleNamespace(type="cpu")
+    assert not model.gpu_memory_under_pressure()

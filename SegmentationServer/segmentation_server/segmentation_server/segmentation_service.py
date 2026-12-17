@@ -44,6 +44,10 @@ from segmentation_server.mask_utils import (
 
 logger = logging.getLogger(__name__)
 
+GPU_RESERVE_BYTES = 1024 ** 3
+"""Memory the next tile embedding needs free (card free memory plus this process's reusable blocks); below it the
+embedding cache drops tiles (:meth:`SegmentationModel.gpu_memory_under_pressure`)."""
+
 DEFAULT_MODEL_CFG = "configs/sam2.1/sam2.1_hiera_l.yaml"
 DEFAULT_CHECKPOINT_NAME = "sam2.1_hiera_large.pt"
 
@@ -617,20 +621,25 @@ class SegmentationModel:
         predictor._is_batch = False
 
     def gpu_memory_under_pressure(self) -> bool:
-        """True when free CUDA memory is below a reserve for the next tile embedding.
+        """True when the memory the next tile embedding can use is below a reserve of 1 GiB.
 
-        The reserve is the larger of 1 GiB and 10% of the device. CPU and MPS
+        That memory is the card's free memory plus the blocks this process holds reserved but unused. Dropping an
+        embedding returns its blocks to PyTorch's allocator, not to the driver, so the card's free figure alone never
+        rises after an eviction: on a card shared with training the check then stayed true and dropped every tile
+        (5,230 "GPU memory" evictions in a week on the Pitt server, 2026-12-10..17, each tile encoded again later).
+        Counting the reusable blocks lets the pressure clear once the server has dropped what it can, and it no longer
+        scales with the device (it was the larger of 1 GiB and 10% of the card, 2.4 GB on a 24 GB one). CPU and MPS
         have no embedding pile to trim, so they report no pressure.
         """
         if self.device.type != "cuda":
             return False
         try:
-            free_bytes, total_bytes = torch.cuda.mem_get_info()
+            free_bytes, _total_bytes = torch.cuda.mem_get_info()
+            reusable_bytes = max(0, torch.cuda.memory_reserved() - torch.cuda.memory_allocated())
         except Exception:
             logger.exception("CUDA memory query failed")
             return False
-        reserve = max(1024 ** 3, int(total_bytes * 0.10))
-        return free_bytes < reserve
+        return free_bytes + reusable_bytes < GPU_RESERVE_BYTES
 
     def release_replaced_encoder_memory(self) -> None:
         """Hand the replaced eager model's GPU memory back to the driver.

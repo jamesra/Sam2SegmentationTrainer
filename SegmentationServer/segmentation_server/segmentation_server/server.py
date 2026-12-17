@@ -1278,8 +1278,19 @@ class SegmentationServicer(SegmentationServiceServicer):
             except GrowthCancelled:
                 # The only thing that sets stop_growth is the client dropping the RPC, so there is
                 # nobody to send a status to. The stream ends with no result message.
-                logger.info("SegmentTiles stopped because the client cancelled the call")
+                logger.info(
+                    "SegmentTiles req=%s stopped after %.1fs because the client cancelled the call",
+                    request.request_id,
+                    time.perf_counter() - start_time,
+                )
                 return
+            except asyncio.CancelledError:
+                # The RPC itself was cancelled (a client that sends a new request per added click cancels the last one).
+                # Not logged before, so a cancelled request had a start line and no end.
+                logger.info(
+                    "SegmentTiles req=%s cancelled after %.1fs", request.request_id, time.perf_counter() - start_time
+                )
+                raise
             except _ProtocolError as e:
                 await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(e))
                 return

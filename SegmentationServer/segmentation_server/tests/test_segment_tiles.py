@@ -385,6 +385,31 @@ async def test_a_client_cancel_ends_the_stream_with_no_result_and_no_status(monk
 
 
 @pytest.mark.asyncio
+async def test_a_cancelled_rpc_logs_its_request_and_releases_the_tiles(monkeypatch, caplog) -> None:
+    import logging
+
+    from segmentation_server import server as server_module
+    from segmentation_server.tile_growth import GrowthWalk
+
+    class CancelledWalk(GrowthWalk):
+        def advance(self) -> None:
+            raise asyncio.CancelledError()
+
+    monkeypatch.setattr(server_module, "GrowthWalk", CancelledWalk)
+    cache = _cache()
+    await put_tile(cache, 0, 0)
+    servicer = _servicer(cache)
+
+    with caplog.at_level(logging.INFO, logger="segmentation_server.server"):
+        with pytest.raises(asyncio.CancelledError):
+            await converse(servicer, start([(300, 723)]), _context())
+
+    assert any("cancelled after" in r.getMessage() and "req=" in r.getMessage() for r in caplog.records)
+    assert released(cache)
+    assert servicer._load.snapshot()[0] == 0
+
+
+@pytest.mark.asyncio
 async def test_no_matching_mask_for_the_starting_cell_fails_the_stream_with_failed_precondition() -> None:
     from segmentation_server.mask_utils import NoMatchingMask
 

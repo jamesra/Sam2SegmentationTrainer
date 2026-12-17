@@ -260,6 +260,38 @@ async def test_an_unreadable_vikingxml_is_not_asked_for_again_until_the_retry_in
 
 
 @pytest.mark.asyncio
+async def test_a_vikingxml_that_keeps_failing_is_asked_for_less_and_less_often() -> None:
+    requested: List[str] = []
+
+    def get(url: str) -> Optional[bytes]:
+        requested.append(url)
+        raise OSError("timed out")
+
+    clock = [0.0]
+    source = VikingTilesetSource(_Assignments({5: XML_URL}), http_get=get, failure_retry_seconds=120.0, time_fn=lambda: clock[0])
+
+    async def attempts_at(now: float) -> int:
+        clock[0] = now
+        await source.can_read(5, _coord())
+        return len(requested)
+
+    assert await attempts_at(0.0) == 1
+    assert await attempts_at(121.0) == 2  # one failure: asked again after 120 s
+    assert await attempts_at(121.0 + 121.0) == 2  # two failures in a row: the wait doubled to 240 s
+    assert await attempts_at(121.0 + 241.0) == 3
+    clock[0] = 121.0 + 241.0 + 481.0  # three in a row: 480 s
+    await source.can_read(5, _coord())
+    assert len(requested) == 4
+
+    clock[0] += 100000.0  # never longer than the cap, however many failures
+    for _ in range(12):
+        await source.can_read(5, _coord())
+        clock[0] += 3601.0
+    assert len(requested) == 4 + 12
+    source.close()
+
+
+@pytest.mark.asyncio
 async def test_listing_the_volumes_does_not_wait_on_storage() -> None:
     import threading
 
