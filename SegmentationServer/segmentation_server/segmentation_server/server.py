@@ -519,6 +519,17 @@ class _IslandOutcome:
     clicks: List[Click]
 
 
+def _client_identity(context: Any) -> str:
+    """``peer=<address> agent=<gRPC user-agent>`` of the caller, for the start line of a request's log. A caller's
+    version was not logged anywhere, so production clients could not be told from test builds. Never raises."""
+    try:
+        peer = context.peer()
+        agent = next((str(v) for k, v in context.invocation_metadata() or () if str(k).lower() == "user-agent"), "")
+    except Exception:
+        return "peer=? agent=?"
+    return f"peer={peer if isinstance(peer, str) else '?'} agent={agent or '?'}"
+
+
 def _session_tag(grid: Any, foreground: List[Click], background: List[Click]) -> str:
     """Short stable tag for one prompt set, used in log lines and debug dump names."""
     return hashlib.blake2s(
@@ -1221,8 +1232,14 @@ class SegmentationServicer(SegmentationServiceServicer):
             settings = _PredictSettings.from_request(request)
             tag = _session_tag(request.grid, start.foreground, start.background)
             logger.info(
-                "SegmentTiles req=%s mask_threshold=%.3f use_mask_input=%s islands=%d background_shapes=%d encoding=%s",
+                "SegmentTiles req=%s %s space=%s context=%s ch=%s ds=%s mask_threshold=%.3f use_mask_input=%s "
+                "islands=%d background_shapes=%d encoding=%s",
                 request.request_id,
+                _client_identity(context),
+                space_name(request.grid.space),
+                session.annotation_context_id,
+                request.grid.channel,
+                request.grid.downsample,
                 settings.mask_threshold,
                 settings.use_mask_input,
                 len(islands),

@@ -410,6 +410,33 @@ async def test_a_cancelled_rpc_logs_its_request_and_releases_the_tiles(monkeypat
 
 
 @pytest.mark.asyncio
+async def test_the_start_line_names_the_client_the_space_and_the_context(caplog) -> None:
+    import logging
+
+    cache = _cache()
+    await put_tile(cache, 0, 0)
+    servicer = _servicer(cache)
+
+    with caplog.at_level(logging.INFO, logger="segmentation_server.server"):
+        await converse(servicer, start([(300, 723)]), _context())
+
+    line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("SegmentTiles req="))
+    assert "peer=ipv4:127.0.0.1:50000" in line
+    assert "agent=grpc-csharp/2.46 test" in line
+    assert "space=" in line and "context=" in line and "ds=" in line
+
+
+def test_a_context_without_peer_or_metadata_logs_question_marks() -> None:
+    from segmentation_server.server import _client_identity
+
+    class Broken:
+        def peer(self):
+            raise RuntimeError("gone")
+
+    assert _client_identity(Broken()) == "peer=? agent=?"
+
+
+@pytest.mark.asyncio
 async def test_no_matching_mask_for_the_starting_cell_fails_the_stream_with_failed_precondition() -> None:
     from segmentation_server.mask_utils import NoMatchingMask
 

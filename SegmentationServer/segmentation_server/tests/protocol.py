@@ -94,6 +94,8 @@ def context() -> AsyncMock:
     """A gRPC context whose cancelled() is a plain bool, as in grpc.aio, not a coroutine."""
     ctx = AsyncMock()
     ctx.cancelled = MagicMock(return_value=False)
+    ctx.peer = MagicMock(return_value="ipv4:127.0.0.1:50000")
+    ctx.invocation_metadata = MagicMock(return_value=(("user-agent", "grpc-csharp/2.46 test"),))
     return ctx
 
 
