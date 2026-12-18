@@ -1,5 +1,8 @@
 # Where things run and who depends on them
 
+*Environment map: workstation (Sam2Trainer services) and build2 (segmentation server).* The role-level rules are in
+`CLAUDE.md` and `.cursor/rules`; this page binds those roles to this environment's containers, ports and hosts.
+
 Written 2026-12-17; check against `docker ps` before relying on a detail. The full port table is in connectomes-docs (ports-and-remote-access), so this page does not repeat it.
 
 ## Purpose
@@ -30,12 +33,12 @@ segmentation models (40449 and so on), Identity or the section-correction servic
 names to the dev box, which is why the dev box's own 443 also leads to the same stream. Unknown names go to a
 certificate-less listener that refuses them.
 
-Do not:
-- recreate the trainer without `-f D:\Docker\Run\sam2-dev\compose.net-mounts.override.yaml`: it then starts without
-  `/storage4` (happened 2026-12-15). Docker restarts it with the config it was created with, so create it correctly once;
-- commit to a file that is bind-mounted into a running container (`gallery.conf`, the entry scripts) without treating it
-  as a deploy;
-- give a new Docker network a 192.168.x subnet; use an explicit unused 10.x one.
+Working rules:
+- Create the trainer with `-f D:\Docker\Run\sam2-dev\compose.net-mounts.override.yaml`: Docker restarts it with the
+  config it was created with, so the override is what gives it `/storage4`;
+- treat a commit to a file that is bind-mounted into a running container (`gallery.conf`, the entry scripts) as a
+  deploy;
+- give a new Docker network an explicit unused 10.x subnet.
 
 ## build2 (Pitt compute host)
 
@@ -47,7 +50,7 @@ from source (`stack viking-segmentation build`) at the commit it is told to; it 
 
 ## Who depends on whom
 
-- A gallery name that answers "offline" is usually the proxy or Pi-hole path, not the gallery (2026-12-15).
+- When a gallery name does not answer, check the proxy and Pi-hole path (DNS to the dev box, router 443 to 444) first, then the gallery.
 - The galleries cannot sign anyone in without Identity; the galleries and the converter need the websvc OData and a
   segmentation server.
 - Training needs the NAS (Storage6) for runs and TensorBoard events, and the WSL disk for the mirrored training sets.

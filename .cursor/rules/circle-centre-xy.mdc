@@ -8,8 +8,8 @@ alwaysApply: false
 
 A Viking circle (OData `TypeCode == 1`) has its mosaic centre in `X`, `Y` and its mosaic radius in `Radius`. `MosaicShape` is
 `CURVEPOLYGON (CIRCULARSTRING (...))`, a ring of rim points whose **first point is the rightmost rim point** (X + radius), so
-taking the first point as the centre draws every circle one radius to the right (this happened in the converter). Select `X,Y`
-in every OData query that feeds a circle and use them. Do not derive the centre from the ring (first point, mean, circumcentre).
+the first point is one radius to the right of the centre. Select `X,Y` in every OData query that feeds a circle and use
+them as the centre (the ring's first point, mean and circumcentre are not the centre).
 
 These tools work in mosaic space only. `Radius` is a mosaic radius: never pair it with `VolumeX`/`VolumeY`, and never use a
 volume radius here. Carrying a circle between mosaic and volume space (a scale-aware, five-point mapping) belongs to the Viking

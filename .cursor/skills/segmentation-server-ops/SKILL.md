@@ -71,8 +71,8 @@ and a segment score around 0.9.
 - Embedding disk store: off unless `SEGMENTATION_EMBEDDING_CACHE_MAX_BYTES` > 0; when off, old stamp folders are purged
   at startup. Uploaded tiles still go to `<SEGMENTATION_EMBEDDING_CACHE>/tiles` (8 GiB cap) - expected, not a leak.
 - Result store: `D:\Docker\cache\segmentation-results`, zlib-compressed, 16 GiB cap per volume.
-- Host folders default to `D:\Docker\cache\segmentation-<prefix>-*`. Never point a cache into the WSL disk
-  (`\\wsl.localhost\Ubuntu\...`): it lives on F:, which filled up on 2026-11-21.
+- Host folders default to `D:\Docker\cache\segmentation-<prefix>-*`. Keep caches on D:: the WSL disk
+  (`\\wsl.localhost\Ubuntu\...`) is all of F:, so a cache there competes with the training data for the same space.
 - The container runs as uid 1001; a cache folder you create by hand must be writable by it.
 - Recreating a container keeps its caches: compile (`segmentation-<prefix>-inductor`, inductor/triton/autotune)
   and tiles/embeddings (`segmentation-<prefix>-embeddings`) are per-model bind mounts under the cache root
