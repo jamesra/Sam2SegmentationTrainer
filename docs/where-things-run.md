@@ -69,7 +69,11 @@ How it works today (`scripts/WSL/sync_training_data.sh`):
 - The galleries and the trainer read the local copy. `approved.json`, `ignore.json`, `ignored/` and the card scores live
   in each volume's folder there. The mirror keeps them, so a re-sync does not erase them; a new set version is seeded
   from the older one's files (`-seed-from`).
-- Nothing copies approvals back to the NAS. So the only copy of the approvals is on the WSL disk (F:), as far as the
-  agents know. Authority stays on the dev box; a one-way backup to the NAS (approvals, ignore files and the gold files,
-  after review) is proposed so a lost disk does not lose them. It writes to the NAS, which needs James's approval; when
-  it is built, this page names where it lands and how often it runs.
+- Nothing copies approvals back into the training sets on the NAS. A one-way **mirror** (James approved it, q002231:
+  one copy, updated in place, no dated copies) keeps the review state and gold files safe from a lost disk:
+  `scripts/WSL/backup_approvals.sh` copies, per set and volume, `approved.json`, `ignore.json` and `ignored/` (plus the
+  `gold/` folder of each mirror, TEM and SEM) to `Y:\SAM2TrainingData\_approvals-mirror\<TEM|SEM>\<set>\<volume>\`.
+  Windows scheduled task `Sam2Trainer approvals mirror`, daily 03:00, runs it as root in WSL (the share is mounted
+  read-write for the run only; the credentials file stays root-only). Files are compared by checksum because the share
+  does not keep modification times. A mirror propagates deletions: a file removed on the dev box is removed from the
+  copy at the next run. Restore by copying back by hand; nothing restores automatically. `-n` is a dry run.
