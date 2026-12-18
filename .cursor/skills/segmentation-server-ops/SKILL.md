@@ -42,6 +42,31 @@ Invoke-WebRequest -Method Post -Uri "http://127.0.0.1:<demo>/api/images/$($r.Hea
 Use `SegmentationServer\Example\images\RC1_111_D1_X72192-73216_Y63488-64512.png` with point (603, 564); expect 200
 and a segment score around 0.9.
 
+## Coordinate space and server-read tiles
+(James accepted this text on the review site, q002174, 2026-12-18. The field's comment is in
+`gRPC_Protos/Common/geometry.proto`.)
+
+- `TileGrid.space` is MOSAIC or VOLUME. UNSPECIFIED is refused with INVALID_ARGUMENT. The server copies the field into
+  the cache key and never converts one space into the other.
+- Viking sends single-section requests in MOSAIC (from client 1.2.168). CMP sections are mosaic-space tiles
+  transformed on the fly, like TEM, so the same rule applies. A section at the root of the registration tree has no
+  slice-to-volume transform, so MOSAIC and VOLUME are the same pixels there; the request must still say MOSAIC for
+  the server to read it.
+- It still sends VOLUME for: painted bitmaps (a paint command's foreground seed, a painted background): not yet done,
+  not a data reason; they are painted on the viewer's grid and would have to be resampled through the section's
+  inverse transform, which can be done and is not scheduled. Bracketed channels (blend, colour, colorize, meshes):
+  the client composes them at draw time, and a blend may draw other sections. A channel drawn from another section:
+  the request crosses sections, which share only volume space. Prompts or windows the section transform does not map
+  whole: points outside its coverage have no mosaic position, so they are sent as drawn.
+- The server reads a cell itself only for MOSAIC cells that meet the conditions in the proto comment
+  (`tile_source.is_plain_mosaic_cell`, then `_locate`). To check one request: the `SegmentTiles req=...` start line
+  shows `peer`, `agent`, `space`, `context`, `ch` and `ds`; a `GetHeldTiles` line shows `readable=` and `missing=`.
+  `readable=0` with `space=volume` means the client chose VOLUME; with `space=mosaic`, check the context is local to
+  this server, the volume and channel names match the VikingXML, and the VikingXML was read ("VikingXML ... could not
+  be read" in the log). The client logs `space=` on each SegmentAsync line in `viking-seg-diag.log`.
+- Known parity risks of server-read tiles: it ignores `transform`, and quantized tiles use the section's automatic
+  window and gamma, not a user's contrast (see the parity rule).
+
 ## Caches
 - Embedding disk store: off unless `SEGMENTATION_EMBEDDING_CACHE_MAX_BYTES` > 0; when off, old stamp folders are purged
   at startup. Uploaded tiles still go to `<SEGMENTATION_EMBEDDING_CACHE>/tiles` (8 GiB cap) - expected, not a leak.
