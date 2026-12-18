@@ -55,6 +55,17 @@ def test_without_a_path_the_host_is_the_documents_folder() -> None:
     assert volume.host == "http://storage.example/Rabbit"
 
 
+def test_a_cmp_section_uses_its_full_resolution_tileset_not_the_overlay() -> None:
+    # RC1 names no default tileset; its CMP sections list a coarse overlay that sorts before the EM tileset.
+    xml = b"""<Volume name="V"><Section number="212" path="0212">
+      <Tileset name="AGB.VikingTEM" path="AGB" TileXDim="256" TileYDim="256"><Level path="032" Downsample="32" GridDimX="15" GridDimY="15"/></Tileset>
+      <Tileset name="TEM.Quantized" path="TEM" TileXDim="512" TileYDim="512"><Level path="001" Downsample="1" GridDimX="229" GridDimY="234"/></Tileset>
+    </Section></Volume>"""
+    volume = parse_viking_xml(xml, XML_URL)
+
+    assert volume.tileset_for(volume.sections[212]).name == "TEM.Quantized"
+
+
 def test_a_document_that_is_not_a_volume_is_refused() -> None:
     with pytest.raises(ValueError):
         parse_viking_xml(b"<Other/>", XML_URL)

@@ -100,10 +100,18 @@ class VikingVolume:
     annotation_endpoint: str = ""
 
     def tileset_for(self, section: VolumeSection) -> Optional[Tileset]:
-        """The section's tileset for location requests: the volume's default, else the first by name."""
+        """The section's tileset for location requests: the volume's default, else the first by name that has
+        full-resolution tiles, else the first by name.
+
+        CMP sections carry overlay tilesets (e.g. ``AGB.VikingTEM``) beside the EM one; overlays start at a coarse
+        level, and the model needs the full-resolution EM tiles.
+        """
         if self.default_tileset in section.tilesets:
             return section.tilesets[self.default_tileset]
-        return section.tilesets[min(section.tilesets)] if section.tilesets else None
+        if not section.tilesets:
+            return None
+        full_resolution = sorted(name for name, tileset in section.tilesets.items() if 1 in tileset.levels)
+        return section.tilesets[full_resolution[0] if full_resolution else min(section.tilesets)]
 
     def tile_url(self, section: VolumeSection, tileset: Tileset, downsample: int, ix: int, iy: int) -> str:
         return self.host.rstrip("/") + "/" + tileset.tile_path(section.path, downsample, ix, iy)
