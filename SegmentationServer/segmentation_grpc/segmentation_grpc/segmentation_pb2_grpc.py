@@ -57,6 +57,11 @@ class SegmentationServiceStub:
                 request_serializer=Segmentation_dot_SAM2_dot_segmentation__pb2.HeldTilesRequest.SerializeToString,
                 response_deserializer=Segmentation_dot_SAM2_dot_segmentation__pb2.HeldTilesResponse.FromString,
                 _registered_method=True)
+        self.PrefetchCell = channel.unary_unary(
+                '/segmentation.SegmentationService/PrefetchCell',
+                request_serializer=Segmentation_dot_SAM2_dot_segmentation__pb2.PrefetchCellRequest.SerializeToString,
+                response_deserializer=Segmentation_dot_SAM2_dot_segmentation__pb2.PrefetchCellResponse.FromString,
+                _registered_method=True)
         self.GetServerStatus = channel.unary_unary(
                 '/segmentation.SegmentationService/GetServerStatus',
                 request_serializer=Segmentation_dot_SAM2_dot_segmentation__pb2.ServerStatusRequest.SerializeToString,
@@ -108,13 +113,14 @@ class SegmentationServiceServicer:
         (SegmentTilesRequest.mask_tile_count), then one TilesAnswer per TilesNeeded. The server takes every tile it needs
         from its own caches or another stream already fetching it, streams TilesNeeded for the rest, uses each tile as it
         is uploaded, and streams the finished SegmentationResponse, then ends the call.
-
+        
         Statuses: after `result` the call ends OK; a client that cancels gets no result. DEADLINE_EXCEEDED when the
         announced mask tiles or an answer do not arrive within the server's idle limit (default 60 s). INVALID_ARGUMENT
         for a malformed conversation or request. RESOURCE_EXHAUSTED over the server's limits (default 64 tiles, 512
-        points, 512 shapes per Feature, 256 mask tiles), naming the limit. FAILED_PRECONDITION for another model_id, and
-        ("NO_MATCHING_MASK ...") when the starting tile yields no mask that fits the prompt. UNAVAILABLE when the GPU is
-        lost.
+        points, 512 shapes per Feature, 256 mask tiles), naming the limit. FAILED_PRECONDITION ("MODEL_MISMATCH ...") for
+        another model_id, or none when the model requires one, and ("NO_MATCHING_MASK ...") when the starting tile yields
+        no mask that fits the prompt. Any other FAILED_PRECONDITION detail is a sentence for the user, without a prefix.
+        UNAVAILABLE when the GPU is lost.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -126,15 +132,16 @@ class SegmentationServiceServicer:
         provides_images, any tiles it chooses to send unasked and one TilesAnswer per TilesNeeded. The server streams
         progress, then the SegmentationResponse, and ends the call. The grid is MOSAIC at downsample 1 on the context's
         tileset.
-
+        
         A client with provides_images false may half-close right after `start`. With it true, a half-close settles every
         tile still awaited as unavailable. Tiles sent after `result` fail on the client with CANCELLED.
-
+        
         Statuses: after `result` the call ends OK; a client that cancels gets no result (a walk that already finished is
         still cached). NOT_FOUND for an annotation context this server does not hold or a location its annotation service
         does not know. FAILED_PRECONDITION when the context's images are not readable here and provides_images is false,
         for a tile sent for a context whose images are readable here (the server reads every pixel of a readable volume
-        itself, so one cached result never mixes sources), and ("NO_MATCHING_MASK ...") as for SegmentTilesStream.
+        itself, so one cached result never mixes sources), and ("MODEL_MISMATCH ...", "NO_MATCHING_MASK ...") as for
+        SegmentTilesStream.
         INVALID_ARGUMENT for a malformed conversation or start. DEADLINE_EXCEEDED when an answer does not arrive within the
         idle limit. RESOURCE_EXHAUSTED and UNAVAILABLE as for SegmentTilesStream.
         """
@@ -147,6 +154,27 @@ class SegmentationServiceServicer:
         annotation context's tileset itself. A client calls it before uploading tiles ahead of a request and skips the
         held ones. A hint only: nothing is pinned, and a cell dropped since is asked for during the request as usual.
         INVALID_ARGUMENT for an UNSPECIFIED space or more cells than the server's limit (256).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def PrefetchCell(self, request, context):
+        """Ask the server to warm its caches for the locations of one structure (a cell) while the user works on it, so the
+        clicks that follow find their tiles and embeddings held. Returns at once with counts; the warming runs in the
+        background, one queue per caller, ordered by distance in Z from `start_section`, closest first, both directions.
+        A later call with a different `start_section` re-sorts what is still queued; one for another structure replaces
+        the queue; an empty structure (structure_id 0) cancels it. Calls carry a `generation`: the server ignores one
+        lower than the last it took from that caller. The server warms only tiles it can read itself (see
+        TileGrid.space), under the grid's own channel and transform, so a later SegmentTilesStream on the same grid
+        finds them; it warms nothing it would have to ask a client for. Warming runs only while no segmentation request
+        is being served, yields to the GPU-memory limit, never evicts a tile a request holds or another cached one, and
+        ends after an idle limit with no call (default 15 minutes). It changes no annotation data and answers no result.
+        
+        Statuses: OK, also when part or all of it was skipped (see the response counts). INVALID_ARGUMENT for a space that
+        is not MOSAIC, a downsample other than 1, a channel with a bracketed suffix, or a missing volume or channel.
+        NOT_FOUND for an annotation context this server does not hold. FAILED_PRECONDITION when the context's images
+        are not readable here, or the server has no annotation service for it.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -219,6 +247,11 @@ def add_SegmentationServiceServicer_to_server(servicer, server):
                     servicer.GetHeldTiles,
                     request_deserializer=Segmentation_dot_SAM2_dot_segmentation__pb2.HeldTilesRequest.FromString,
                     response_serializer=Segmentation_dot_SAM2_dot_segmentation__pb2.HeldTilesResponse.SerializeToString,
+            ),
+            'PrefetchCell': grpc.unary_unary_rpc_method_handler(
+                    servicer.PrefetchCell,
+                    request_deserializer=Segmentation_dot_SAM2_dot_segmentation__pb2.PrefetchCellRequest.FromString,
+                    response_serializer=Segmentation_dot_SAM2_dot_segmentation__pb2.PrefetchCellResponse.SerializeToString,
             ),
             'GetServerStatus': grpc.unary_unary_rpc_method_handler(
                     servicer.GetServerStatus,
@@ -362,6 +395,33 @@ class SegmentationService:
             '/segmentation.SegmentationService/GetHeldTiles',
             Segmentation_dot_SAM2_dot_segmentation__pb2.HeldTilesRequest.SerializeToString,
             Segmentation_dot_SAM2_dot_segmentation__pb2.HeldTilesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def PrefetchCell(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/segmentation.SegmentationService/PrefetchCell',
+            Segmentation_dot_SAM2_dot_segmentation__pb2.PrefetchCellRequest.SerializeToString,
+            Segmentation_dot_SAM2_dot_segmentation__pb2.PrefetchCellResponse.FromString,
             options,
             channel_credentials,
             insecure,
