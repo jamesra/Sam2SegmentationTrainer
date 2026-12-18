@@ -103,6 +103,7 @@ from segmentation_server.result_store import (
     ResultStore,
     StoredTrace,
     cache_key,
+    KeptStoreFull,
     open_result_store,
     results_version,
 )
@@ -1188,7 +1189,11 @@ class SegmentationServicer(SegmentationServiceServicer):
         if key is not None and not request.refresh:
             cached = await self._traced_response(request)
             if cached is None:
-                cached = await self._cached_response(request, key)
+                try:
+                    cached = await self._cached_response(request, key)
+                except KeptStoreFull as e:
+                    await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(e))
+                    return
             if cached is not None:
                 yield SegmentTilesStreamResponse(result=cached)
                 return
@@ -1351,7 +1356,11 @@ class SegmentationServicer(SegmentationServiceServicer):
                 request, outcomes, session, start, tag, progress["rounds"], start_time, settings.mask_threshold
             )
             if key is not None:
-                await self._remember_result(request, key, response)
+                try:
+                    await self._remember_result(request, key, response)
+                except KeptStoreFull as e:
+                    await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(e))
+                    return
             yield SegmentTilesStreamResponse(result=response)
         finally:
             reader.close()
@@ -1507,6 +1516,8 @@ class SegmentationServicer(SegmentationServiceServicer):
         """Run one result-store call on the CPU pool. A failure is logged and gives None: the cache never fails a call."""
         try:
             return await asyncio.get_running_loop().run_in_executor(self._cpu_executor, call)
+        except KeptStoreFull:
+            raise  # the caller refuses the request: kept rows are never evicted to make room
         except Exception:
             logger.exception("Result cache %s failed", what)
             return None

@@ -255,8 +255,11 @@ keyed by it.
 
 It is the server's main disk cache (2026-11-20): a model row's response is stored zlib-compressed (float16 logits
 shrink about 3 times), and each volume file is capped at 16 GiB by default (`SEGMENTATION_RESULTS_MAX_BYTES`, `0`
-for none), least recently hit rows first; rows linked to a job and manual traces are never evicted. Rows written
-before compression are read as they are.
+for none), least recently hit rows first. Rows linked to a job (kept cells) and manual traces are never evicted and
+do not count toward that cap; kept rows have their own per-volume cap, `SEGMENTATION_RESULTS_KEPT_MAX_BYTES` (default
+8 GiB, `0` for none). A request that would keep one more row past it fails with RESOURCE_EXHAUSTED ("Kept-cell
+storage for <volume> is full ... delete a job to free space"); deleting a job frees its room. Rows written before
+compression are read as they are.
 
 A row is either the model's logits or an outline a person traced (`manual_trace`), never both. The gallery's converter
 stores a reviewer's retraced outline with `PutManualTraces`, because it cannot write to the annotation database; the

@@ -66,6 +66,10 @@ _EVICT_INTERVAL_SECONDS = 60.0
 # The per-volume size limit when SEGMENTATION_RESULTS_MAX_BYTES is unset. It keeps
 # about 150,000 answers per volume (RC1 rows on 10571, 2026-11-20: 343 KB raw, 110 KB compressed on average).
 DEFAULT_MAX_BYTES = 16 * 1024**3
+# The per-volume limit on kept rows (rows linked to a job), separate from the one above. 8 GiB holds about 16,000 cells
+# at 0.3-0.5 MB; the largest kept set so far is 2,460 cells (1.19 GB). A kept row is never evicted: past this limit a
+# new kept row is refused (KeptStoreFull).
+DEFAULT_KEPT_MAX_BYTES = 8 * 1024**3
 # zlib level for model responses: float16 logits compress about 3 times; higher levels gain little for the time.
 RESULTS_VERSION = 1
 """Bump in the same commit as any change that alters outlines (growth, seams, prompt building, thresholds, mask
@@ -326,27 +330,45 @@ class JobRow:
     linked: int
 
 
+class KeptStoreFull(Exception):
+    """Keeping one more row for a job would pass the volume's kept-row limit; the caller answers RESOURCE_EXHAUSTED."""
+
+    def __init__(self, volume: str, limit: int) -> None:
+        gib = limit / 1024**3
+        super().__init__(
+            f"Kept-cell storage for {volume} is full ({gib:g} GB); delete a job to free space "
+            f"(limit SEGMENTATION_RESULTS_KEPT_MAX_BYTES)"
+        )
+        self.volume, self.limit = volume, limit
+
+
 class ResultStore:
     """The per-volume SQLite files. Thread safe; every method touches the disk, so call it off the event loop."""
 
     _root: Path
     _max_bytes: int
+    _kept_max_bytes: int
     _max_age_ticks: int
     _lock: threading.Lock
     _open_lock: threading.Lock
     _ready: Dict[str, Path]
     _last_evict: Dict[str, float]
 
-    def __init__(self, root: Path, max_bytes: int = 0, max_age_days: float = 0.0) -> None:
+    def __init__(
+        self, root: Path, max_bytes: int = 0, max_age_days: float = 0.0, kept_max_bytes: int = DEFAULT_KEPT_MAX_BYTES
+    ) -> None:
         """
         Args:
             root: Folder of ``<volume>.sqlite`` files; created when missing.
             max_bytes: Per-volume cap on stored responses, 0 for none.
             max_age_days: Rows not hit for this long are dropped, 0 for never.
+            kept_max_bytes: Per-volume cap on rows linked to a job, 0 for none. These rows do not count toward
+                ``max_bytes``; past this cap a new kept row is refused, never made room for by evicting one.
         """
         self._root = Path(root)
         self._root.mkdir(parents=True, exist_ok=True)
         self._max_bytes = max(0, int(max_bytes))
+        self._kept_max_bytes = max(0, int(kept_max_bytes))
         self._max_age_ticks = int(max(0.0, float(max_age_days)) * 86_400 * 10_000_000)
         self._lock = threading.Lock()
         self._open_lock = threading.Lock()
@@ -435,7 +457,7 @@ class ResultStore:
                 "AND prompt_hash=?",
                 (now_ticks(), *key.columns()),
             )
-            self._link(connection, job_id, key.location_key)
+            self._link(connection, job_id, key.location_key, volume)
         response = zlib.decompress(row[0]) if int(row[3]) else bytes(row[0])
         return CachedResult(response=response, created_ticks=int(row[1]), growth_threshold=float(row[2]))
 
@@ -445,7 +467,9 @@ class ResultStore:
         (ticks)."""
         path = self._path(volume)
         created = now_ticks()
+        compressed = zlib.compress(response, _ZLIB_LEVEL)
         with self._connect(path) as connection:
+            self._check_kept_room(connection, volume, job_id, key.location_key, len(compressed))
             connection.execute(
                 "INSERT INTO segmentation (location_key, location_lm, model_version, server_version, space, "
                 "transform, channel, downsample, context_hash, prompt_hash, growth_threshold, created_ticks, "
@@ -455,19 +479,44 @@ class ResultStore:
                 "created_ticks=excluded.created_ticks, last_hit_ticks=excluded.last_hit_ticks, "
                 "response=excluded.response, compressed=1 "
                 "WHERE excluded.growth_threshold < segmentation.growth_threshold",
-                (*key.columns(), float(threshold), created, created, sqlite3.Binary(zlib.compress(response, _ZLIB_LEVEL))),
+                (*key.columns(), float(threshold), created, created, sqlite3.Binary(compressed)),
             )
             connection.executemany(
                 "INSERT OR IGNORE INTO segmentation_member (location_key, location_id) VALUES (?, ?)",
                 [(key.location_key, location_id) for location_id in key.location_ids],
             )
-            self._link(connection, job_id, key.location_key)
+            self._link(connection, job_id, key.location_key, volume)
         self._maybe_evict(volume, path)
         return created
 
-    @staticmethod
-    def _link(connection: sqlite3.Connection, job_id: int, key: str) -> None:
+    def _check_kept_room(
+        self, connection: sqlite3.Connection, volume: str, job_id: int, key: str, added: int
+    ) -> None:
+        """Raise KeptStoreFull when keeping ``key`` (``added`` bytes of new response) for the job passes the cap. A row
+        already kept, or a job that does not exist, adds nothing to the kept rows."""
+        if job_id <= 0 or not self._kept_max_bytes:
+            return
+        if connection.execute("SELECT 1 FROM job WHERE job_id=?", (int(job_id),)).fetchone() is None:
+            return
+        if connection.execute("SELECT 1 FROM job_link WHERE location_key=? LIMIT 1", (key,)).fetchone() is not None:
+            return
+        kept = int(
+            connection.execute(
+                "SELECT COALESCE(SUM(LENGTH(response)), 0) FROM segmentation WHERE manual_trace=0 "
+                "AND location_key IN (SELECT location_key FROM job_link)"
+            ).fetchone()[0]
+        )
+        if kept + added > self._kept_max_bytes:
+            raise KeptStoreFull(volume, self._kept_max_bytes)
+
+    def _link(self, connection: sqlite3.Connection, job_id: int, key: str, volume: str) -> None:
         if job_id > 0:
+            if connection.execute("SELECT 1 FROM job_link WHERE job_id=? AND location_key=?", (int(job_id), key)).fetchone() is None:
+                size = connection.execute(
+                    "SELECT COALESCE(SUM(LENGTH(response)), 0) FROM segmentation WHERE location_key=? AND manual_trace=0",
+                    (key,),
+                ).fetchone()[0]
+                self._check_kept_room(connection, volume, job_id, key, int(size))
             # An unknown job is ignored: the row is cached either way, only unprotected.
             connection.execute(
                 "INSERT OR IGNORE INTO job_link (job_id, location_key) SELECT job_id, ? FROM job WHERE job_id=?",
@@ -602,8 +651,8 @@ class ResultStore:
             logger.exception("Result cache eviction failed for %s (%s)", volume, path)
 
     def evict(self, volume: str) -> int:
-        """Apply the age and size limits to one volume. Manual traces and rows linked to a job are kept, and traces do
-        not count toward the size. Returns rows removed."""
+        """Apply the age and size limits to one volume. Manual traces and rows linked to a job are kept; neither counts
+        toward the size (kept rows have their own limit, enforced when one is added). Returns rows removed."""
         path = self._path(volume)
         unprotected = "manual_trace=0 AND location_key NOT IN (SELECT location_key FROM job_link)"
         removed = 0
@@ -616,7 +665,7 @@ class ResultStore:
             if self._max_bytes:
                 total = int(
                     connection.execute(
-                        "SELECT COALESCE(SUM(LENGTH(response)), 0) FROM segmentation WHERE manual_trace=0"
+                        f"SELECT COALESCE(SUM(LENGTH(response)), 0) FROM segmentation WHERE {unprotected}"
                     ).fetchone()[0]
                 )
                 if total > self._max_bytes:
@@ -642,7 +691,8 @@ class ResultStore:
 def open_result_store() -> Optional[ResultStore]:
     """The store under ``SEGMENTATION_RESULTS_DIR``, or None when it is unset (no result cache).
 
-    ``SEGMENTATION_RESULTS_MAX_BYTES`` caps each volume file (default 16 GiB, ``0`` for no cap);
+    ``SEGMENTATION_RESULTS_MAX_BYTES`` caps each volume file (default 16 GiB, ``0`` for no cap) and
+    ``SEGMENTATION_RESULTS_KEPT_MAX_BYTES`` caps the rows kept for jobs on top of it (default 8 GiB, ``0`` for none);
     ``SEGMENTATION_RESULTS_MAX_AGE_DAYS`` drops rows not hit for that long (default and ``0``: never).
     """
     root = os.environ.get("SEGMENTATION_RESULTS_DIR", "").strip()
@@ -662,12 +712,17 @@ def open_result_store() -> Optional[ResultStore]:
 
     max_bytes = int(number("SEGMENTATION_RESULTS_MAX_BYTES", DEFAULT_MAX_BYTES))
     max_age_days = number("SEGMENTATION_RESULTS_MAX_AGE_DAYS", 0.0)
+    kept_max_bytes = int(number("SEGMENTATION_RESULTS_KEPT_MAX_BYTES", DEFAULT_KEPT_MAX_BYTES))
     try:
-        store = ResultStore(Path(root), max_bytes=max_bytes, max_age_days=max_age_days)
+        store = ResultStore(Path(root), max_bytes=max_bytes, max_age_days=max_age_days, kept_max_bytes=kept_max_bytes)
     except OSError:
         logger.exception("Result cache disabled: %s is not usable", root)
         return None
     logger.info(
-        "Result cache at %s (max %s bytes per volume, max age %s days; 0 is no limit)", root, max_bytes, max_age_days
+        "Result cache at %s (max %s bytes per volume plus %s bytes of kept rows, max age %s days; 0 is no limit)",
+        root,
+        max_bytes,
+        kept_max_bytes,
+        max_age_days,
     )
     return store

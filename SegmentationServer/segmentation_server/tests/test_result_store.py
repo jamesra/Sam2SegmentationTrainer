@@ -24,7 +24,7 @@ from segmentation_grpc import (
     PutManualTracesRequest,
     SegmentTilesRequest,
 )
-from segmentation_server.result_store import ResultStore, StoredTrace, cache_key, location_key
+from segmentation_server.result_store import KeptStoreFull, ResultStore, StoredTrace, cache_key, location_key
 
 
 def _incompressible(size: int) -> bytes:
@@ -240,7 +240,7 @@ def test_a_lower_threshold_replaces_the_row_and_a_higher_one_never_does(tmp_path
 
 
 def test_eviction_drops_unlinked_rows_least_recently_hit_first(tmp_path: Path) -> None:
-    store = ResultStore(tmp_path, max_bytes=250)
+    store = ResultStore(tmp_path, max_bytes=150)
     keys = [_key(_request(locations=_refs((i, 1)))) for i in range(1, 5)]
     job = store.create_job("RC1", "Convert structure 1", "james", "", "convert")
     store.store("RC1", keys[0], _incompressible(100), 0.0, job_id=job.job_id)
@@ -254,6 +254,45 @@ def test_eviction_drops_unlinked_rows_least_recently_hit_first(tmp_path: Path) -
     assert store.lookup("RC1", keys[1], 0.0) is not None
     assert store.lookup("RC1", keys[2], 0.0) is None
     assert store.lookup("RC1", keys[3], 0.0) is None
+
+
+def test_kept_rows_do_not_count_toward_the_ordinary_cap_and_are_never_evicted(tmp_path: Path) -> None:
+    store = ResultStore(tmp_path, max_bytes=250, kept_max_bytes=10_000)
+    job = store.create_job("RC1", "Convert structure 1", "james", "", "convert")
+    kept = [_key(_request(locations=_refs((i, 1)))) for i in range(1, 4)]
+    for key in kept:
+        store.store("RC1", key, _incompressible(100), 0.0, job_id=job.job_id)
+    plain = [_key(_request(locations=_refs((i, 1)))) for i in range(10, 13)]
+    for key in plain:
+        store.store("RC1", key, _incompressible(100), 0.0)
+    store.lookup("RC1", plain[2], 0.0)
+
+    store.evict("RC1")
+
+    assert all(store.lookup("RC1", key, 0.0) is not None for key in kept), "300+ kept bytes do not crowd out others"
+    assert store.lookup("RC1", plain[0], 0.0) is None
+    assert store.lookup("RC1", plain[1], 0.0) is not None and store.lookup("RC1", plain[2], 0.0) is not None
+
+
+def test_a_kept_row_past_the_kept_cap_is_refused_and_nothing_is_evicted(tmp_path: Path) -> None:
+    store = ResultStore(tmp_path, max_bytes=0, kept_max_bytes=250)
+    job = store.create_job("RC1", "t", "james", "", "convert")
+    first, second, third = (_key(_request(locations=_refs((i, 1)))) for i in (1, 2, 3))
+    store.store("RC1", first, _incompressible(100), 0.0, job_id=job.job_id)
+    store.store("RC1", second, _incompressible(100), 0.0, job_id=job.job_id)
+
+    with pytest.raises(KeptStoreFull, match="Kept-cell storage for RC1 is full"):
+        store.store("RC1", third, _incompressible(100), 0.0, job_id=job.job_id)
+    assert store.lookup("RC1", third, 0.0) is None, "the refused row was not written"
+    assert store.lookup("RC1", first, 0.0) is not None and store.lookup("RC1", second, 0.0) is not None
+
+    store.store("RC1", third, _incompressible(100), 0.0)  # an ordinary row is not limited by the kept cap
+    with pytest.raises(KeptStoreFull):
+        store.lookup("RC1", third, 0.0, job_id=job.job_id)  # linking a cached row counts too
+    store.store("RC1", first, _incompressible(100), 0.0, job_id=job.job_id)  # an already kept row adds nothing
+    assert store.delete_job("RC1", job.job_id)
+    other = store.create_job("RC1", "u", "james", "", "convert")
+    assert store.lookup("RC1", third, 0.0, job_id=other.job_id) is not None, "deleting a job frees its room"
 
 
 def test_deleting_a_job_makes_its_rows_evictable(tmp_path: Path) -> None:
