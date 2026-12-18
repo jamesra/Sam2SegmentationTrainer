@@ -240,6 +240,10 @@ class ODataReader:
             found.extend(self._locations(base, f"({clause})"))
         return found
 
+    def structure_locations(self, base: str, structure_id: int) -> List[LocationRecord]:
+        """The locations whose parent is ``structure_id`` (not those of its child structures), in id order."""
+        return self._locations(base, f"ParentID eq {int(structure_id)}")
+
     def section_neighbours(self, base: str, z: int) -> List[LocationRecord]:
         """Every location on section ``z`` the neighbour rule could accept."""
         return self._locations(base, f"Z eq {int(z)} and {NEIGHBOUR_FILTER}")
@@ -371,6 +375,41 @@ class LocationPrompts:
             # A parent OData does not return ends the walk there, as an unknown structure does in the provider.
             missing = {s.parent_id for s in fresh.values() if s.parent_id and s.parent_id not in known}
         return [known[i] for i in sorted(known)]
+
+    async def structure_bounds(
+        self, annotation_context_id: int, structure_id: int
+    ) -> Tuple[str, List[Tuple[int, float, float, float, float]]]:
+        """The volume name of the context and ``(section, min_x, min_y, max_x, max_y)`` of each location of the structure.
+
+        Raises:
+            LocationError: The context is not this server's, its description or OData root cannot be found, or the
+                annotation service does not answer.
+        """
+        found = await self._volumes.context_volume(int(annotation_context_id))
+        if found is None:
+            raise LocationError(
+                grpc.StatusCode.NOT_FOUND, f"Annotation context {annotation_context_id} is not assigned to this server."
+            )
+        context, volume = found
+        if volume is None:
+            raise LocationError(
+                grpc.StatusCode.FAILED_PRECONDITION, f"The VikingXML of {context.name or context.annotation_context_id} cannot be read."
+            )
+        base = odata_base(volume, self._environ)
+        if not base:
+            raise LocationError(
+                grpc.StatusCode.FAILED_PRECONDITION, f"No OData root for {volume.name}: set SEGMENTATION_ODATA_TEMPLATE."
+            )
+        try:
+            records = await self._run(self._odata.structure_locations, base, int(structure_id))
+        except Exception as e:
+            raise LocationError(grpc.StatusCode.UNAVAILABLE, f"The annotation service of {volume.name} did not answer: {e}") from e
+        boxes = []
+        for record in records:
+            bounds = record.bounds()
+            if bounds is not None:
+                boxes.append((record.z, *bounds))
+        return volume.name, boxes
 
     async def prepare(self, start: "pb.LocationStart") -> PreparedLocation:
         """The request for ``start``.

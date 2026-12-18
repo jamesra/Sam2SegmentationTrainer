@@ -23,6 +23,7 @@ from numpy.typing import NDArray
 
 from segmentation_grpc import (
     CacheInfo,
+    CoordinateSpace,
     CreateJobRequest,
     DeleteJobRequest,
     DeleteJobResponse,
@@ -36,6 +37,8 @@ from segmentation_grpc import (
     ForgetLocationsResponse,
     LocationStart,
     ManualTrace,
+    PrefetchCellRequest,
+    PrefetchCellResponse,
     PutManualTracesRequest,
     PutManualTracesResponse,
     ReadableVolume,
@@ -109,6 +112,14 @@ from segmentation_server.result_store import (
 )
 from segmentation_server.tile_source import TileSource, open_tile_source
 from segmentation_server.location_source import LocationError, LocationPrompts, PreparedLocation
+from segmentation_server.prefetch import (
+    DONE as _PREFETCH_DONE,
+    HELD as _PREFETCH_HELD,
+    SKIPPED as _PREFETCH_SKIPPED,
+    PrefetchManager,
+    idle_seconds_from_env,
+    max_tiles_from_env,
+)
 from segmentation_server.prompt_provider import open_prompt_provider
 from segmentation_server.tile_work import (
     install_sam2_log_filter,
@@ -520,6 +531,15 @@ class _IslandOutcome:
     clicks: List[Click]
 
 
+def _peer_of(context: Any) -> str:
+    """The caller's connection address, the stand-in client id of a PrefetchCell call that names none."""
+    try:
+        peer = context.peer()
+    except Exception:
+        return "?"
+    return peer if isinstance(peer, str) else "?"
+
+
 def _client_identity(context: Any) -> str:
     """``peer=<address> agent=<gRPC user-agent>`` of the caller, for the start line of a request's log. A caller's
     version was not logged anywhere, so production clients could not be told from test builds. Never raises."""
@@ -731,6 +751,14 @@ class SegmentationServicer(SegmentationServiceServicer):
             max_workers=max(2, min(8, os.cpu_count() or 4)), thread_name_prefix="seg-cpu"
         )
         self._locations = location_prompts if location_prompts is not None else self._open_location_prompts()
+        self._prefetch = PrefetchManager(
+            resolve=self._prefetch_resolve,
+            classify=self._prefetch_classify,
+            warm=self._prefetch_warm,
+            may_warm=self._prefetch_may_warm,
+            idle_seconds=idle_seconds_from_env(),
+            max_tiles=max_tiles_from_env(),
+        )
         try:
             self._loop: Optional[asyncio.AbstractEventLoop] = asyncio.get_running_loop()
         except RuntimeError:
@@ -988,6 +1016,11 @@ class SegmentationServicer(SegmentationServiceServicer):
             inference_workers=self._inference_workers,
             model=self._manifest.to_model_info(),
             readable_volumes=await self._readable_volumes(),
+            prefetch_queued=self._prefetch.counters.queued,
+            prefetch_done=self._prefetch.counters.done,
+            prefetch_skipped=self._prefetch.counters.skipped,
+            prefetch_dropped=self._prefetch.counters.dropped,
+            prefetch_pending=self._prefetch.pending,
         )
 
     async def _readable_volumes(self) -> List[ReadableVolume]:
@@ -1086,6 +1119,105 @@ class SegmentationServicer(SegmentationServiceServicer):
             time.perf_counter() - start_time,
         )
         return UploadTileResponse(already_cached=already_cached)
+
+    async def PrefetchCell(
+        self,
+        request: PrefetchCellRequest,
+        context: ServicerContext,
+    ) -> PrefetchCellResponse:
+        """Warm the caches for the locations of one structure in the background; see the proto for the contract."""
+        client_id = request.client_id or _peer_of(context)
+        if request.structure_id == 0:
+            result = await self._prefetch.call(client_id, int(request.annotation_context_id), 0, request.grid, None, int(request.generation))
+            return PrefetchCellResponse(superseded=result.superseded)
+        grid = request.grid
+        problem = None
+        if request.annotation_context_id <= 0:
+            problem = "PrefetchCell needs an annotation_context_id."
+        elif not grid.volume or not grid.channel:
+            problem = "PrefetchCell needs the grid's volume and channel."
+        elif grid.space != CoordinateSpace.COORDINATE_SPACE_MOSAIC:
+            problem = "PrefetchCell warms MOSAIC tiles only."
+        elif grid.downsample != 1:
+            problem = "PrefetchCell warms downsample 1 only."
+        elif "[" in grid.channel:
+            problem = "PrefetchCell warms plain channels only (no bracketed suffix)."
+        if problem is not None:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, problem)
+            return PrefetchCellResponse()
+        if self._locations is None or self._tile_source is None:
+            await context.abort(
+                grpc.StatusCode.FAILED_PRECONDITION, "This server cannot read annotation contexts, so it cannot prefetch."
+            )
+            return PrefetchCellResponse()
+        start = int(request.start_section) if request.HasField("start_section") else None
+        try:
+            result = await self._prefetch.call(
+                client_id, int(request.annotation_context_id), int(request.structure_id), grid, start,
+                int(request.generation),
+            )
+        except LocationError as e:
+            await context.abort(e.code, str(e))
+            return PrefetchCellResponse()
+        except ValueError as e:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(e))
+            return PrefetchCellResponse()
+        logger.info(
+            "PrefetchCell %s client=%s context=%s structure=%s start=%s gen=%s locations=%d sections=%d queued=%d held=%d skipped=%d%s",
+            _client_identity(context), client_id, request.annotation_context_id, request.structure_id, start,
+            request.generation, result.locations, result.sections, result.tiles_queued, result.tiles_held,
+            result.tiles_skipped, " superseded" if result.superseded else "",
+        )
+        return PrefetchCellResponse(
+            superseded=result.superseded, locations=result.locations, sections=result.sections,
+            tiles_queued=result.tiles_queued, tiles_held=result.tiles_held, tiles_skipped=result.tiles_skipped,
+        )
+
+    async def _prefetch_resolve(self, context_id: int, structure_id: int) -> Any:
+        assert self._locations is not None
+        return await self._locations.structure_bounds(context_id, structure_id)
+
+    async def _prefetch_classify(self, context_id: int, ref: TileRef) -> str:
+        """HELD when the image cache has the tile, DONE (worth warming) when this server can read or has its bytes,
+        else SKIPPED."""
+        if await self.image_cache.has_tile(ref.key):
+            return _PREFETCH_HELD
+        if self._tile_store.contains(ref.key):
+            return _PREFETCH_DONE
+        if self._tile_source is not None and await self._tile_source.can_read(context_id, ref):
+            return _PREFETCH_DONE
+        return _PREFETCH_SKIPPED
+
+    async def _prefetch_may_warm(self) -> bool:
+        """Warming runs only while no segmentation stream is served and the image cache has room without dropping an
+        entry."""
+        return self._active_streams == 0 and await self.image_cache.has_room_to_warm()
+
+    async def _prefetch_warm(self, context_id: int, ref: TileRef) -> str:
+        """Put one tile's bytes in the tile store and its embedding in the image cache, as a stream's first read would.
+        Nothing is dropped to make room."""
+        key = ref.key
+        if await self.image_cache.has_tile(key):
+            return _PREFETCH_HELD
+        data = await self._stored_tile(key)
+        if data is None:
+            if self._tile_source is None:
+                return _PREFETCH_SKIPPED
+            data = await self._tile_source.fetch(context_id, ref)
+            if not data:
+                return _PREFETCH_SKIPPED
+            self._keep_tile(key, data)
+        decoded = await self._decode_stored_tile(key, data)
+        if decoded is None:
+            return _PREFETCH_SKIPPED
+        try:
+            await self.image_cache.upload_tile(
+                key, data, TILE_SIZE, TILE_SIZE, executor=self.inference_executor, decoded=decoded, evict=False
+            )
+        except (CacheFullError, PredictorCreationError) as e:
+            logger.info("PrefetchCell: tile key=%s kept as bytes only (%s)", key, e)
+            return _PREFETCH_SKIPPED
+        return _PREFETCH_DONE
 
     async def GetHeldTiles(
         self,

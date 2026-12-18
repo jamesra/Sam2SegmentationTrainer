@@ -255,8 +255,12 @@ class ImageCache:
         shared_tile: bool = False,
         tile_key: Optional[TileCacheKey] = None,
         decoded: Optional[Any] = None,
+        evict: bool = True,
     ) -> int:
         """Store an image, initialize its predictor, and return a new ID.
+
+        ``evict`` False refuses the insert (CacheFullError) when it would need to drop an entry: a background warming
+        never takes the place of a tile someone may click on.
 
         ``decoded`` is the image already decoded to pixels (the upload path decodes to validate
         it). It is handed to the predictor factory so it is not decoded again, and it is not kept.
@@ -275,6 +279,8 @@ class ImageCache:
                 reason = self._eviction_reason(size_bytes, shared_tile=shared_tile)
                 if reason is None:
                     break
+                if not evict:
+                    raise CacheFullError(f"Not cached without evicting an entry ({reason}).")
                 if not await self._evict_oldest(shared_tile=shared_tile, reason=reason):
                     break
             if self._host_bytes_exceeded(size_bytes):
@@ -370,8 +376,11 @@ class ImageCache:
         height: int,
         executor: Optional[Any] = None,
         decoded: Optional[Any] = None,
+        evict: bool = True,
     ) -> Tuple[int, bool]:
         """Store a grid cell under tile_key (the cross-client reusable identity).
+
+        ``evict`` False caches the cell only when it fits without dropping another entry (else CacheFullError).
 
         A key that is already cached keeps its entry, whatever bytes come with the upload: the key names
         everything that makes up the image, so other bytes for it are the same picture rendered a little
@@ -390,7 +399,7 @@ class ImageCache:
             # indexed first would be orphaned in the cache. Serialized, the second sees the
             # first's entry and keeps it.
             async with self._tile_upload_slot(tile_key):
-                return await self._upload_tile_body(tile_key, image_data, width, height, executor, decoded)
+                return await self._upload_tile_body(tile_key, image_data, width, height, executor, decoded, evict)
 
     @contextlib.asynccontextmanager
     async def _tile_upload_slot(self, tile_key: TileCacheKey):
@@ -416,6 +425,7 @@ class ImageCache:
         height: int,
         executor: Optional[Any],
         decoded: Optional[Any] = None,
+        evict: bool = True,
     ) -> Tuple[int, bool]:
         async with self._lock:
             await self._cleanup_expired()
@@ -440,6 +450,7 @@ class ImageCache:
             shared_tile=True,
             tile_key=tile_key,
             decoded=decoded,
+            evict=evict,
         )
         async with self._lock:
             cached = self._cache.get(image_id)
@@ -450,6 +461,14 @@ class ImageCache:
             cached.tile_key = tile_key
             self._coord_index[tile_key] = image_id
         return image_id, False
+
+    async def has_room_to_warm(self, headroom: float = 0.8) -> bool:
+        """True when a background warming may add a tile without taking another's place: no cap is hit, the GPU is not
+        under pressure, and the embeddings on the GPU fill at most ``headroom`` of their tier."""
+        async with self._lock:
+            if self._host_bytes_exceeded() or self._gpu_under_pressure():
+                return False
+            return not self._gpu_max_bytes or self._gpu_bytes <= headroom * self._gpu_max_bytes
 
     async def has_tile(self, tile_key: TileCacheKey) -> bool:
         """True when the cell for tile_key is cached. Neither pins it nor refreshes its LRU place."""
