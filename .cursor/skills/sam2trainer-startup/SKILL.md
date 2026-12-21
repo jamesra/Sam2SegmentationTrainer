@@ -32,7 +32,7 @@ Update `docs/status.md` when what you find has changed, and give the date.
 |---|---|
 | Trainer container | `sam2-trainer-cursor-dev-1`. Start it with `docker\run-cursor-dev.ps1 -Modality TEM\|SEM` (README). |
 | Galleries | `sam2-trainer-annotation-gallery-{tem,sem}-1` behind `gallery-router` |
-| Segmentation server | `viking-segmentation-latest-1` (code in `SegmentationServer/` here, moved from Viking on 2026-11-20). It shares the GPU with training. |
+| Segmentation server | `viking-segmentation-latest-1` (code in `SegmentationServer/` here). It shares the GPU with training. |
 | Correction service | `viking-section-correction-service-1`. Its sets are mounted at `/corrections`. |
 | Training data | Local mirror at `/data-local/<set>`; the NAS is at `/storage4`. Sync scripts: `scripts/WSL`, `scripts/NAS`. |
 | Config | `sam2_segmentation_trainer/config/em_finetune.yaml` (Hydra; override with `key=value`) |

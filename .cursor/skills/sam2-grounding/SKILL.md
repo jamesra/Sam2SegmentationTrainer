@@ -5,7 +5,7 @@ description: Grounds SAM2 (Meta Segment Anything 2) plans in pinned-commit theor
 
 # SAM2 grounding (theory + API)
 
-Canonical skill for Meta SAM2 in the Viking segmentation server and the trainer (both in Sam2Trainer since 2026-11-20). **Do not invent APIs from memory. Do not treat `main` as the API.** Plans that change inference math, prompting, caching, or model I/O must ground here first.
+Canonical skill for Meta SAM2 in the Viking segmentation server and the trainer (both in Sam2Trainer). **Do not invent APIs from memory. Do not treat `main` as the API.** Plans that change inference math, prompting, caching, or model I/O must ground here first.
 
 Pin ownership and notify rules: [sam2-pin.mdc](../../rules/sam2-pin.mdc).
 

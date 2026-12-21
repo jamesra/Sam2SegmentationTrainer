@@ -1,8 +1,7 @@
 # Sam2Trainer – instructions for Claude Code
 
 This repository holds the SAM2 trainer (`sam2_segmentation_trainer/`, `annotation_crops/`), the annotation gallery
-(`annotation-gallery/`) and, since 2026-11-20, the Viking segmentation server (`SegmentationServer/`, moved from Viking's
-`Servers/SegmentationServer` with its history; its `README.md` describes it). `gRPC_Protos/` is a submodule
+(`annotation-gallery/`) and the Viking segmentation server (`SegmentationServer/`; its `README.md` describes it). `gRPC_Protos/` is a submodule
 (jamesra/viking_gRPC_protos): run `git submodule update --init` after cloning. A prompt-encoding change lands on the
 trainer and the server in one commit (`serve-train-prompt-parity.mdc`). The server deploys as stack
 `viking-segmentation` from `deploy/stacks.psd1` (connectomes-deploy, `SAM2TRAINER_REPO_ROOT_HOST`).
@@ -38,6 +37,6 @@ Same `SKILL.md` format as Claude skills. Read the SKILL.md when the task matches
 
 | Skill | Use for |
 |-------|---------|
-| `sam2-grounding` | Planning or editing SAM2 fine-tuning, export-for-serve, the segmentation server's inference, checkpoints, Hydra configs or Meta `sam2` API use (canonical copy, moved from Viking 2026-11-20). |
+| `sam2-grounding` | Planning or editing SAM2 fine-tuning, export-for-serve, the segmentation server's inference, checkpoints, Hydra configs or Meta `sam2` API use (canonical copy). |
 | `segmentation-server-ops` | Redeploying a segmentation model on the workstation (`rebuild-and-start.ps1`), waiting for health, proving a segment through the demo API, cache locations, running the server tests in Docker. |
 | `sam2trainer-startup` | Start of a session, or before pausing, resuming, evaluating or exporting a run: check `docs/status.md` against the logs, where everything is, which doc answers what, safe run handling. |
