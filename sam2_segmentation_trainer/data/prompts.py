@@ -19,7 +19,14 @@ from typing import Any, Collection, Mapping, Sequence
 import numpy as np
 from scipy.ndimage import distance_transform_edt
 
-from annotation_crops.negatives import KIND_CIRCLE, KIND_POLYGON, NegativeRegion, rasterize_circle
+from annotation_crops.negatives import (
+    DEFAULT_CACHE_ENTRIES,
+    DEFAULT_CIRCLE_DIAMETER_SCALE,
+    KIND_CIRCLE,
+    KIND_POLYGON,
+    NegativeRegion,
+    rasterize_circle,
+)
 from annotation_crops.prompt_encoding import (
     CORRECTION_LOGIT,
     EDGE_TAU_DEPTH_FRAC,
@@ -40,14 +47,14 @@ from sam2_segmentation_trainer.data.refine import (
     near_correct_mask,
     subset_seed,
 )
-from sam2_segmentation_trainer.data.shapes import ADJACENT_PLACEMENTS
+from sam2_segmentation_trainer.data.shapes import ADJACENT_PLACEMENTS, OVERLAP_MIN
 
 __all__ = ["LOW_RES"]
 
 MASK_PROMPT_LOGIT = SEED_LOGIT
 """Logit a fully trusted seed pixel is fed to the prompt encoder as (alias of ``SEED_LOGIT``)."""
 
-_MAX_CANDIDATES = 20000
+_MAX_CANDIDATES = 20000  # PROVISIONAL: time point placement against candidate cap on real masks; the cap changes which points are drawn
 """Interior pixels considered when placing points; larger sets are randomly thinned to keep this cheap."""
 
 
@@ -156,7 +163,7 @@ class CirclePullThrough:
     only shape the disc (docs/circle_annotator_spec.md, "Pull-through circles").
     """
 
-    overlap_min: float = 0.60
+    overlap_min: float = 0.60  # must equal em_finetune.yaml prompt.circle_pull_through.overlap_min
     """At least this fraction of the disc's area lies inside the target."""
     outside_min: float = 0.05
     """At least this fraction of the disc's area lies outside the target (the disc really crosses the edge)."""
@@ -224,7 +231,7 @@ class AdjacentPoly:
 
     placement: str = "projected"
     """``projected`` (the default), ``centroid`` (shape only, fitted inside the cell) or ``raw`` (a test hook)."""
-    overlap_min: float = 0.60
+    overlap_min: float = OVERLAP_MIN  # must equal em_finetune.yaml prompt.adjacent_poly.overlap_min
     """At least this fraction of the eroded outline's area in the tile lies on the target mask."""
     erode_px: tuple[float, float] = (0.0, 10.0)
     """The carried-forward outline is eroded by ``U(erode_px)`` pixels before the overlap test (capped at 0.6 of its
@@ -302,7 +309,7 @@ class PromptConfig:
     line_frac_max: float = 0.90
     bg_point_prob_circle: float = 0.25
     bg_point_prob_polygon: float = 0.15
-    cache_size: int = 64
+    cache_size: int = DEFAULT_CACHE_ENTRIES  # must equal em_finetune.yaml prompt.cache_size
     drop_overlapping_circles: bool = False
     context_dropout: float = 0.2
     region_dropout: float = 0.2
@@ -442,7 +449,11 @@ class PromptSample:
     input_mask: np.ndarray | None = None
 
 
-def benford_count(rng: np.random.Generator, max_count: int = 9) -> int:
+BENFORD_MAX_COUNT = 9
+"""Largest point count: Benford's law over the digits 1..9 (docs/overall_training_plan.md, point counts)."""
+
+
+def benford_count(rng: np.random.Generator, max_count: int = BENFORD_MAX_COUNT) -> int:
     """Draw 1..max_count with P(d) proportional to log10(1 + 1/d), so one point is about 30% of draws."""
     digits = np.arange(1, max_count + 1)
     weights = np.log10(1.0 + 1.0 / digits)
@@ -565,10 +576,10 @@ def annotator_circle(
     return rasterize_circle(mask.shape, col + 0.5, row + 0.5, radius)
 
 
-_CENTRE_DEPTH_TOLERANCE = 0.05
+_CENTRE_DEPTH_TOLERANCE = 0.05  # PROVISIONAL: compare drawn and realised centre depth on a sample of pull-through circles
 """How far, as a fraction of the maximum depth, a candidate centre's depth may be from the drawn depth."""
 
-PULL_THROUGH_CENTRE_DEPTH = (0.25, 0.9)
+PULL_THROUGH_CENTRE_DEPTH = (0.25, 0.9)  # PROVISIONAL: measure where annotator circles cross cell edges
 """A pull-through circle's centre is a target pixel whose depth lies in this range times the radius, so the disc
 reaches past the nearest edge (depth < radius) without being mostly outside (depth well above zero)."""
 
@@ -654,7 +665,9 @@ def interior_point_xy(mask: np.ndarray) -> tuple[float, float] | None:
     return float(x), float(y)
 
 
-def inscribed_circle_xyr(mask: np.ndarray, scale: float = 0.95) -> tuple[float, float, float] | None:
+def inscribed_circle_xyr(
+    mask: np.ndarray, scale: float = DEFAULT_CIRCLE_DIAMETER_SCALE
+) -> tuple[float, float, float] | None:
     """Largest circle inside a boolean mask as (center_x, center_y, radius), radius times ``scale``.
 
     Stands in for the exporter's inscribed circle (``circle_annotations.json``, ``source = inscribed``) when a

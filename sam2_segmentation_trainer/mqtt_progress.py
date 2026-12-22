@@ -23,6 +23,8 @@ DEFAULT_VIKING_URL = "https://connectomes.utah.edu/connectome/{volume}#locationI
 _VIKING_URL_ENVS = ("SAM2_VIKING_URL", "GALLERY_VIKING_URL")
 _RUN_ID_ENV = "NORNIR_RUN_ID"
 _LOAD_PUBLISHERS = object()
+ANOMALY_MIN_HISTORY = 10
+"""Steps of history before the anomaly monitor warns. PROVISIONAL: the step count at which the median of a finished run's step times is stable would settle it."""
 
 
 def _sample_label(item: Mapping[str, Any] | SampleMeta) -> str:
@@ -125,6 +127,9 @@ class StepAnomalyMonitor:
     median used for that step. Warmup steps only fill history.
     """
 
+    # Must equal em_finetune.yaml training.warn_anomaly_warmup, warn_anomaly_window, warn_slow_factor,
+    # warn_slow_seconds, warn_high_loss_factor, warn_high_loss_absolute.
+    # PROVISIONAL: step-time and loss distributions (median and MAD) from a finished run would settle all six.
     warmup: int = 30
     window: int = 100
     slow_factor: float = 2.5
@@ -160,7 +165,7 @@ class StepAnomalyMonitor:
         """
         self._seen += 1
         messages: list[str] = []
-        ready = self._seen > int(self.warmup) and len(self._times) >= 10
+        ready = self._seen > int(self.warmup) and len(self._times) >= ANOMALY_MIN_HISTORY
 
         if ready:
             med_t = float(statistics.median(self._times))

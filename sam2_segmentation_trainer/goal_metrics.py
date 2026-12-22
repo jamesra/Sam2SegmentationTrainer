@@ -27,13 +27,13 @@ from scipy.ndimage import label
 from annotation_crops.prompt_encoding import edge_distance, window
 from sam2_segmentation_trainer.data.refine import grow_mask
 
-CORE_BAND_PX = 10.0
-MERGE_SHARE = 0.05
-MERGE_MIN_PX = 500
+CORE_BAND_PX = 10.0  # PROVISIONAL: traces sit about 9 px from the membrane on average; a sweep of the band over validation set v5 against the membrane would settle it
+MERGE_SHARE = 0.05  # PROVISIONAL: a merge survey of validation set v5 (share of a neighbour core covered, against hand-checked merges) would settle it
+MERGE_MIN_PX = 500  # PROVISIONAL: the same merge survey, for the minimum covered pixels
 """Pixels of one neighbor's core a prediction must cover before it counts as a merge (``val.merge_min_px``)."""
-MIN_COMPONENT_PX = 200
-CORE_RECALL_TARGET = 0.975
-NO_HARM_RECALL = 0.005
+MIN_COMPONENT_PX = 200  # PROVISIONAL: a fragmentation sweep of component sizes on validation set v5 would settle it
+CORE_RECALL_TARGET = 0.975  # PROVISIONAL: reported only, not a gate; a survey of ground-truth trace quality would settle it
+NO_HARM_RECALL = 0.005  # acceptance check, fixed so every near-correct output meets one standard
 """A near-correct output passes when its core recall is down by no more than this (0.5 points)..."""
 NO_HARM_SPILL = 0.005
 """... and its spill is up by no more than this share of the ground-truth area (0.5%)."""

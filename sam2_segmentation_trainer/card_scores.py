@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from annotation_crops import card_scores as store
+from sam2_segmentation_trainer.goal_metrics import CORE_RECALL_TARGET
 from sam2_segmentation_trainer.paths import annotation_crops_root, run_dir_for
 
 _SERVE_RE = re.compile(r"^serve_epoch(\d+)\.pt$")
@@ -314,7 +315,7 @@ def score_bulk(scorer: CardScorer, volumes: Sequence[str], *, location_ids: Sequ
     if kept:
         from sam2_segmentation_trainer.validation import summarize_mode
 
-        result = summarize_mode(kept, target=float(scorer.cfg.val.get("core_recall_target", 0.975)))
+        result = summarize_mode(kept, target=float(scorer.cfg.val.get("core_recall_target", CORE_RECALL_TARGET)))
         print(f"pooled over {len(kept)} cards ({scorer.family}, {scorer.label}): {result}", flush=True)
     return total
 

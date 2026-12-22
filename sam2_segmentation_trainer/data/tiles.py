@@ -37,6 +37,7 @@ from sam2_segmentation_trainer.data.shapes import (
     LINK_MAX_DZ,
     PLACEMENT_CENTROID,
     PLACEMENT_PROJECTED,
+    OVERLAP_MIN,
     SHAPES_FILENAME,
     AdjacentDraw,
     VolumeShapes,
@@ -115,7 +116,7 @@ class TileContext:
         *,
         target: np.ndarray,
         rng: np.random.Generator | None = None,
-        overlap_min: float = 0.6,
+        overlap_min: float = OVERLAP_MIN,
         erode_px: tuple[float, float] = (0.0, 0.0),
     ) -> AdjacentDraw | None:
         """The adjacent-section outline for one sample (before augmentation), or None when the family is unavailable.

@@ -53,6 +53,14 @@ SHAPES_FILENAME = "shapes.jsonl"
 LINK_MAX_DZ = 2
 """A neighbour must lie 1 to this many sections from the target (the exporter keeps the same range)."""
 
+OVERLAP_MIN = 0.6
+"""Smallest share of a carried outline's area that must lie on the target (docs/adjacent_circle_seed_plan.md, link filter
+overlap >= 0.60; must equal em_finetune.yaml ``prompt.adjacent_poly.overlap_min``)."""
+
+ERODE_MAX_DEPTH_SHARE = 0.6
+"""An erosion never removes more than this share of the shape's own depth, so the shape cannot vanish.
+PROVISIONAL: confirm with a count of eroded seeds that lose their target on a validation draw."""
+
 PLACEMENT_CENTROID = "centroid"
 """Place the neighbour's outline with its centroid on the target's centroid (translation only; the default)."""
 
@@ -319,7 +327,7 @@ def _rings_canvas(
     return np.asarray(canvas) > 0
 
 
-def erode_outline(canvas: np.ndarray, erode_px: float, max_share: float = 0.6) -> np.ndarray:
+def erode_outline(canvas: np.ndarray, erode_px: float, max_share: float = ERODE_MAX_DEPTH_SHARE) -> np.ndarray:
     """``canvas`` shrunk by ``erode_px`` pixels (Euclidean), never by more than ``max_share`` of its own depth so it
     cannot vanish. The canvas edge is not background (an outline that runs off it continues), so a part cut by the
     edge is eroded only from its real outline.
@@ -347,7 +355,7 @@ def draw_projected(
     target: np.ndarray,
     rng: np.random.Generator | None = None,
     *,
-    overlap_min: float = 0.6,
+    overlap_min: float = OVERLAP_MIN,
     erode_px: tuple[float, float] = (0.0, 0.0),
 ) -> AdjacentDraw | None:
     """ONE linked neighbour outline of ``location_id``, carried into the target's frame (``shapes.projected``),

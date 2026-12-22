@@ -54,7 +54,7 @@ def configure_trainable_params(
         for param in model.sam_mask_decoder.parameters():
             param.requires_grad = True
         trunk = model.image_encoder.trunk
-        for block_idx in _block_indices_for_stages(trunk, (2, 3)):
+        for block_idx in _block_indices_for_stages(trunk, PARTIAL_UNFREEZE_STAGES):
             for param in trunk.blocks[block_idx].parameters():
                 param.requires_grad = True
     else:
@@ -104,6 +104,12 @@ def enable_activation_checkpointing(model, fraction: float = 1.0) -> int:
         block._em_activation_ckpt = True
         n_enabled += 1
     return n_enabled
+
+
+PARTIAL_UNFREEZE_STAGES = (2, 3)
+"""Hiera stages trained when ``freeze_mode`` is ``partial``. PROVISIONAL: an ablation of the stages left trainable against validation score would settle it."""
+FOCAL_GAMMA = 2.0
+"""Focal-loss exponent. Source: Lin et al. 2017, the default of the original focal loss."""
 
 
 def _block_indices_for_stages(trunk, stages: Sequence[int]) -> list[int]:
@@ -398,7 +404,7 @@ def dice_loss(
 
 
 def focal_loss_per_sample(
-    pred: torch.Tensor, target: torch.Tensor, gamma: float = 2.0, weight: torch.Tensor | None = None
+    pred: torch.Tensor, target: torch.Tensor, gamma: float = FOCAL_GAMMA, weight: torch.Tensor | None = None
 ) -> torch.Tensor:
     """Per-sample focal loss (shape ``[B]``): the mean over pixels, or the weight-normalized sum with ``weight``."""
     return weighted_focal_loss_per_sample(pred, target, weight, gamma)

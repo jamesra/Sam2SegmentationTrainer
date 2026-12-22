@@ -26,11 +26,14 @@ from annotation_crops.prompt_encoding import (
     signed_edge_distance,
 )
 
+EDGE_WEIGHT_MIN = 0.05
+# PROVISIONAL: sweep the floor on core recall and spill in a validation run; must equal em_finetune.yaml loss.edge_weight_min.
+
 
 def edge_weight_map(
     target: np.ndarray,
     tau: float,
-    w_min: float = 0.05,
+    w_min: float = EDGE_WEIGHT_MIN,
     depth_frac: float = EDGE_TAU_DEPTH_FRAC,
 ) -> np.ndarray | None:
     """The edge-tolerant loss weight of a ground-truth mask (float32), or None when ``tau <= 0``.

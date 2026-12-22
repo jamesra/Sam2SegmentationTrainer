@@ -27,6 +27,8 @@ from typing import Any
 
 SNAPSHOT_FOLDER = "code"
 _TIMEOUT_SECONDS = 120
+ERROR_DETAIL_MAX_CHARS = 500
+"""Longest error text kept in launch.json (chosen by eye)."""
 
 
 def repo_root() -> Path:
@@ -75,7 +77,7 @@ def write_code_snapshot(
             parts[name] = write()
         except (OSError, subprocess.SubprocessError, ValueError, tarfile.TarError) as error:
             detail = error.stderr.decode("utf-8", "replace").strip() if isinstance(error, subprocess.CalledProcessError) and error.stderr else str(error)
-            parts[name] = {"error": detail[:500]}
+            parts[name] = {"error": detail[:ERROR_DETAIL_MAX_CHARS]}
             print(f"WARNING: code snapshot part {name!r} not written: {detail[:200]}")
 
     def base() -> str:

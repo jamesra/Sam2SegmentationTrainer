@@ -19,6 +19,9 @@ from sam2_segmentation_trainer.data.tiles import build_tile_context, crops_dir_o
 from sam2_segmentation_trainer.encoding_record import read_record, resolve_encoding
 from sam2_segmentation_trainer.paths import DEFAULT_VOLUMES, data_root
 
+U8_MASK_THRESHOLD = 127
+"""Pixel value above which an 8-bit (L8) mask pixel is foreground, as in the png-l8-binary mask format."""
+
 
 def _read_json_stats(examples, *, limit: int | None) -> dict[str, object]:
     empty = 0
@@ -115,7 +118,7 @@ def circle_overlap_stats(
         seen += 1
         try:
             with Image.open(example.mask_path) as handle:
-                target = np.asarray(handle.convert("L")) > 127
+                target = np.asarray(handle.convert("L")) > U8_MASK_THRESHOLD
         except OSError:
             continue
         regions = collect_negative_regions(

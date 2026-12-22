@@ -33,6 +33,10 @@ from sam2_segmentation_trainer.goal_metrics import (
 )
 from sam2_segmentation_trainer.model import decode_grouped, encode_images, to_device_async
 
+NOC_MAX_CLICKS = 20
+"""Click budget of the NoC benchmark (NoC@90 as in the interactive-segmentation literature)."""
+NOC_TARGET_IOU = 0.9
+"""IoU a NoC run must reach (the 90 of NoC@90)."""
 MASK_LOGIT_CLIP = 20.0
 """Previous logits are clipped to this before they become the next mask prompt (the range the server feeds)."""
 
@@ -184,8 +188,8 @@ def simulate_clicks(
     device,
     image_size: int,
     *,
-    max_clicks: int = 20,
-    target_iou: float = 0.9,
+    max_clicks: int = NOC_MAX_CLICKS,
+    target_iou: float = NOC_TARGET_IOU,
     threshold: float = 0.5,
     seed: int = 0,
     core_band_px: float = 0.0,

@@ -91,6 +91,8 @@ from sam2_segmentation_trainer.data.manifest import (
 )
 from sam2_segmentation_trainer.data.fulltile import cap_full_tiles, is_full_tile
 from sam2_segmentation_trainer.goal_metrics import (
+    CORE_BAND_PX,
+    CORE_RECALL_TARGET,
     MERGE_MIN_PX,
     SELECTION_FLOORS,
     SelectionKey,
@@ -372,8 +374,8 @@ def run_throughput_benchmark(
     scheduler,
     train_steps: int,
     val_steps: int,
-    warmup_train: int = 10,
-    warmup_val: int = 3,
+    warmup_train: int = 10,  # PROVISIONAL: batches until step time is stable in a timed benchmark would settle it
+    warmup_val: int = 3,  # PROVISIONAL: same, for validation forwards
     progress: TrainingProgress | None = None,
     val_suite: ValidationSuite | None = None,
     time_validation: bool = True,
@@ -612,7 +614,7 @@ def run_throughput_benchmark(
         )
         print(
             "    -> data-bound: more workers or cheaper prompts help"
-            if share > 0.2
+            if share > 0.2  # PROVISIONAL: the share at which a profiled run turns from GPU-bound to data-bound would settle it
             else "    -> GPU-bound: the DataLoader keeps up"
         )
     if train_peak is not None:
@@ -769,7 +771,7 @@ def build_validation_suite(
         edge_tau_depth_frac=_tau_depth_frac(cfg),
         core_band_px=_leak_settings(cfg)[1],
         merge_min_px=int(OmegaConf.select(cfg, "val.merge_min_px", default=MERGE_MIN_PX)),
-        core_recall_target=float(OmegaConf.select(cfg, "val.core_recall_target", default=0.975)),
+        core_recall_target=float(OmegaConf.select(cfg, "val.core_recall_target", default=CORE_RECALL_TARGET)),
         approved=approved,
         gold=gold,
         epoch_subset=float(OmegaConf.select(cfg, "val.epoch_subset", default=0.25)),
@@ -914,7 +916,7 @@ def _leak_settings(cfg: DictConfig) -> tuple[float, float]:
     neighbor a pixel must be to count as its core."""
     return (
         float(OmegaConf.select(cfg, "loss.leak_weight", default=3.0)),
-        float(OmegaConf.select(cfg, "val.core_band_px", default=10.0)),
+        float(OmegaConf.select(cfg, "val.core_band_px", default=CORE_BAND_PX)),
     )
 
 
@@ -1560,7 +1562,7 @@ def _run_training(cfg: DictConfig, progress: TrainingProgress) -> Path:
     )
 
     approved = load_approved_set(cfg, data_dir)
-    core_recall_target = float(OmegaConf.select(cfg, "val.core_recall_target", default=0.975))
+    core_recall_target = float(OmegaConf.select(cfg, "val.core_recall_target", default=CORE_RECALL_TARGET))
     if approved:
         print(
             f"approved samples: train per volume {approved_counts(train_ex, approved)}; "

@@ -13,6 +13,8 @@ def build_train_transform(elastic_warp: bool = False) -> A.Compose:
     alpha 30, sigma 5 it moves no pixel more than about 2 px, so it only roughens edges; the training set is large
     enough not to need it.
     """
+    # PROVISIONAL: the strengths and probabilities below have no recorded source; an ablation of validation IoU with
+    # each transform off would settle them.
     # GaussNoise API is std_range as a fraction of 255 (replaces var_limit).
     transforms = [
         A.RandomRotate90(p=0.5),

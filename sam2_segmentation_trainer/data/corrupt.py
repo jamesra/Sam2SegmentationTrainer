@@ -43,6 +43,8 @@ def stroke_mask(mask: np.ndarray, rng: np.random.Generator, keep_min: float, kee
     height, width = mask.shape
     yy, xx = np.ogrid[0:height, 0:width]
     painted = np.zeros_like(mask, dtype=bool)
+    # PROVISIONAL: the retry cap 400, the 3-12 step count and the 0.25-0.6 radius share are unsourced; a
+    # rejection-rate count over real masks would settle them.
     for _ in range(400):
         index = int(rng.integers(0, ys.size))
         y, x = float(ys[index]), float(xs[index])
@@ -96,10 +98,10 @@ def corrupt_mask(
         out = morph_mask(mask, rng, max_shift_px)
     elif kind == "strokes":
         out = stroke_mask(mask, rng, stroke_keep_min, stroke_keep_max)
-        if out.any() and rng.random() < 0.3:
+        if out.any() and rng.random() < 0.3:  # PROVISIONAL: probability of an extra morph; ablate on correction-prompt IoU
             out = morph_mask(out, rng, max_shift_px)
     else:
         out = polygon_mask(mask, rng, polygon_tolerance)
-        if out.any() and rng.random() < 0.3:
+        if out.any() and rng.random() < 0.3:  # PROVISIONAL: probability of an extra morph; ablate on correction-prompt IoU
             out = morph_mask(out, rng, max_shift_px)
     return out if out.any() else mask.copy()

@@ -30,7 +30,8 @@ from sam2_segmentation_trainer.data.tiles import build_tile_context
 from sam2_segmentation_trainer.data.valsets import partition_with_gold, resolve_split_path
 from sam2_segmentation_trainer.encoding_record import ResolvedEncoding, read_record, resolve_encoding
 from sam2_segmentation_trainer.export_serve import load_finetuned_model
-from sam2_segmentation_trainer.interactive import simulate_clicks, summarize_noc
+from sam2_segmentation_trainer.goal_metrics import CORE_BAND_PX, CORE_RECALL_TARGET, MERGE_MIN_PX
+from sam2_segmentation_trainer.interactive import NOC_MAX_CLICKS, NOC_TARGET_IOU, simulate_clicks, summarize_noc
 from sam2_segmentation_trainer.metrics import boundary_f1, iou_dice_pr, summarize_records
 from sam2_segmentation_trainer.overlays import denorm_preview, overlay_panel
 from sam2_segmentation_trainer.paths import data_root, output_root, pretrained_checkpoint
@@ -62,17 +63,17 @@ class EvalRequest:
     num_workers: int
     prompts: tuple[str, ...] = PER_PROMPT_DEFAULTS
     noc: bool = False
-    noc_max_clicks: int = 20
-    noc_target_iou: float = 0.9
+    noc_max_clicks: int = NOC_MAX_CLICKS
+    noc_target_iou: float = NOC_TARGET_IOU
     circle_scale: float | None = None
     """Override of the diameter scale of seed circles; None uses the model's record, else the default."""
     circle_full_frac: float | None = None
     circle_zero_frac: float | None = None
     """Overrides of ``prompt.circle_annotation_trust``; None uses the model's record, else the default."""
-    core_band_px: float = 10.0
+    core_band_px: float = CORE_BAND_PX
     """``val.core_band_px``: the band the goal metrics and the NoC click sampling ignore around the traced edge."""
-    core_recall_target: float = 0.975
-    merge_min_px: int = 500
+    core_recall_target: float = CORE_RECALL_TARGET
+    merge_min_px: int = MERGE_MIN_PX
     goal: bool = False
     """Score the full validation split with the training validation suite (every family's goal metrics)."""
     overrides: tuple[str, ...] = ()
@@ -396,14 +397,14 @@ def main(argv: list[str] | None = None) -> int:
         metavar="KEY=VALUE",
         help="Config override for --goal, e.g. --set data.split_mode=zslab (repeatable)",
     )
-    parser.add_argument("--noc-iou", type=float, default=0.9)
-    parser.add_argument("--noc-max-clicks", type=int, default=20)
+    parser.add_argument("--noc-iou", type=float, default=NOC_TARGET_IOU)
+    parser.add_argument("--noc-max-clicks", type=int, default=NOC_MAX_CLICKS)
     parser.add_argument(
-        "--core-band-px", type=float, default=10.0,
+        "--core-band-px", type=float, default=CORE_BAND_PX,
         help="val.core_band_px: simulated clicks target errors more than this far from the traced edge",
     )
     parser.add_argument(
-        "--core-recall-target", type=float, default=0.975,
+        "--core-recall-target", type=float, default=CORE_RECALL_TARGET,
         help="Second NoC stopping rule: core recall at least this with no merge",
     )
     parser.add_argument(

@@ -15,6 +15,9 @@ from PIL import Image
 from torch.utils.data import Dataset
 
 from annotation_crops.negatives import (
+    DEFAULT_CIRCLE_DIAMETER_SCALE,
+    MASK_BINARY_THRESHOLD,
+    SAM2_IMAGE_SIZE,
     MaskCache,
     NegativeRegion,
     collect_negative_regions,
@@ -59,6 +62,7 @@ from sam2_segmentation_trainer.data.fulltile import is_full_tile
 from sam2_segmentation_trainer.goal_metrics import MIN_COMPONENT_PX, ground_truth_terms
 from sam2_segmentation_trainer.data.tiles import TileContext
 from sam2_segmentation_trainer.data.weights import (
+    EDGE_WEIGHT_MIN,
     apply_leak_weight,
     edge_weight_map,
     leak_mask,
@@ -102,6 +106,13 @@ number)."""
 ADJACENT_REDRAW_STREAM = 5
 """Trailing number of the generator ``[seed, epoch, index, k, 5]`` that re-draws variant ``k`` when the mix drew
 ``adjacent_poly_seed`` but the projected outline failed ``prompt.adjacent_poly.overlap_min``."""
+
+ANNOTATOR_CIRCLE_STREAM = 2
+"""Trailing number of the generator ``[seed, epoch, index, k, 2]`` that draws variant ``k``'s annotator circle
+(changing it changes every sampled prompt)."""
+
+PULL_THROUGH_CIRCLE_STREAM = 3
+"""Trailing number of the generator ``[seed, epoch, index, k, 3]`` that draws variant ``k``'s pull-through circle."""
 
 NO_NEGATIVE_PROMPTS = frozenset({"circle_mask_noneg"})
 """Validation prompts whose prompt carries no negative context (the loss weights and metrics still see the neighbors)."""
@@ -258,7 +269,7 @@ def load_binary_mask(example: CropExample) -> tuple[np.ndarray, dict[str, Any]]:
     """Load the raster mask PNG. Missing files are not trained (no RLE fallback)."""
     ann = _annotation_for_id(example.json_path, example.location_id)
     raw = _load_gray_uint8(example.mask_path)
-    return (raw > 127).astype(np.uint8), ann
+    return (raw > MASK_BINARY_THRESHOLD).astype(np.uint8), ann
 
 
 def mask_centroid_xy(mask: np.ndarray) -> tuple[float, float] | None:
@@ -388,20 +399,20 @@ class EMSegDataset(Dataset):
         examples: Sequence[CropExample],
         *,
         split: str = "train",
-        image_size: int = 1024,
+        image_size: int = SAM2_IMAGE_SIZE,
         missing_tiles: MissingTileFlag | None = None,
         tiles: TileContext | None = None,
         prompt_cfg: PromptConfig | None = None,
         seed: int = 0,
         epoch: EpochCounter | None = None,
         val_prompt: str | None = None,
-        circle_scale: float = 0.95,
+        circle_scale: float = DEFAULT_CIRCLE_DIAMETER_SCALE,
         full_tile_threshold: float | None = None,
         edge_tau_px: float = 0.0,
-        edge_weight_min: float = 0.05,
+        edge_weight_min: float = EDGE_WEIGHT_MIN,
         edge_tau_depth_frac: float = EDGE_TAU_DEPTH_FRAC,
         leak_weight: float = 1.0,
-        leak_core_px: float = 10.0,
+        leak_core_px: float = 10.0,  # PROVISIONAL: ablate leak_core_px on merge rate and spill in a validation run
         core_band_px: float = 0.0,
         approved: frozenset | set | None = None,
         approved_weight: float = 1.0,
@@ -512,7 +523,7 @@ class EMSegDataset(Dataset):
                     (rgb.shape[1], rgb.shape[0]), resample=Image.NEAREST
                 )
             )
-            mask = (mask > 127).astype(np.uint8)
+            mask = (mask > MASK_BINARY_THRESHOLD).astype(np.uint8)
 
         shape = (int(rgb.shape[0]), int(rgb.shape[1]))
         regions = self._other_annotations(example, shape) if self._needs_neighbors() else []
@@ -568,7 +579,7 @@ class EMSegDataset(Dataset):
             mask = np.array(
                 Image.fromarray(mask * 255, mode="L").resize((shape[1], shape[0]), resample=Image.NEAREST)
             )
-            mask = (mask > 127).astype(np.uint8)
+            mask = (mask > MASK_BINARY_THRESHOLD).astype(np.uint8)
         target = mask > 0
         circle_mask: np.ndarray | None = None
         seed_circle: SeedCircle | None = None  # its centre and true radius, for the evaluation-only options
@@ -855,7 +866,7 @@ class EMSegDataset(Dataset):
             mask = np.array(
                 Image.fromarray(mask * 255, mode="L").resize((shape[1], shape[0]), resample=Image.NEAREST)
             )
-            mask = (mask > 127).astype(np.uint8)
+            mask = (mask > MASK_BINARY_THRESHOLD).astype(np.uint8)
         target = mask > 0
         own = tiles.circle_for(key, example.location_id)
         circle_mask: np.ndarray | None = None
@@ -942,12 +953,12 @@ class EMSegDataset(Dataset):
                     depth = target_depth(target_aug)
                 if kind is PromptType.CIRCLE_ANNOTATOR:
                     disc = annotator_circle(
-                        target_aug, np.random.default_rng([self.seed, epoch, int(index), k, 2]),
+                        target_aug, np.random.default_rng([self.seed, epoch, int(index), k, ANNOTATOR_CIRCLE_STREAM]),
                         prompt_cfg.circle_seed_jitter, depth, drawn,
                     )
                 else:
                     disc = pull_through_circle(
-                        target_aug, np.random.default_rng([self.seed, epoch, int(index), k, 3]),
+                        target_aug, np.random.default_rng([self.seed, epoch, int(index), k, PULL_THROUGH_CIRCLE_STREAM]),
                         prompt_cfg.circle_pull_through, depth, drawn,
                     )
                 if disc is not None:

@@ -28,6 +28,7 @@ from skimage.graph import MCP_Geometric
 
 from annotation_crops.prompt_encoding import window
 from sam2_segmentation_trainer.data.corrupt import polygon_mask
+from sam2_segmentation_trainer.data.shapes import ERODE_MAX_DEPTH_SHARE
 
 SUBSET_KINDS = ("erode", "straight_cut", "shape_cut")
 CORRECTION_KINDS = ("grow", "erode", "scale", "wobble", "cascade", "merge")
@@ -81,10 +82,10 @@ def drop_fragments(mask: np.ndarray, min_share: float = 0.1) -> np.ndarray:
 
 
 def erode_seed(mask: np.ndarray, rng: np.random.Generator, erode_px: tuple[float, float]) -> np.ndarray:
-    """Shrink by ``U(erode_px)`` pixels, never by more than 0.6 of the mask's own depth so it cannot vanish."""
+    """Shrink by ``U(erode_px)`` pixels, never by more than ``ERODE_MAX_DEPTH_SHARE`` of the mask's own depth so it cannot vanish."""
     depth = _depth(mask)
     shift = float(rng.uniform(*erode_px))
-    return depth > min(shift, float(depth.max()) * 0.6)
+    return depth > min(shift, float(depth.max()) * ERODE_MAX_DEPTH_SHARE)
 
 
 def straight_cut_seed(mask: np.ndarray, rng: np.random.Generator, keep: tuple[float, float]) -> np.ndarray:
@@ -163,7 +164,7 @@ def _smooth_noise(shape: tuple[int, int], wavelength: float, rng: np.random.Gene
     return zoom(coarse, step, order=3, mode="nearest")[:height, :width]
 
 
-MIN_NEAR_CORRECT_IOU = 0.3
+MIN_NEAR_CORRECT_IOU = 0.3  # PROVISIONAL: IoU distribution of real annotator traces against the approved masks
 """A near-correct mask must overlap the truth at least this much (only small cells ever come close to it)."""
 
 

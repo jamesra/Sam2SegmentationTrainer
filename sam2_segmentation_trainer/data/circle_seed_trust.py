@@ -33,7 +33,7 @@ from annotation_crops.prompt_encoding import (
     encode_dense_canvas,
 )
 
-DEFAULT_OVERSIZE_RANGE = (1.2, 2.0)
+DEFAULT_OVERSIZE_RANGE = (1.2, 2.0)  # PROVISIONAL: compare with the measured ratio of annotator radius to true radius
 """Factor range of the ``circle_oversize`` family's true radius over the inscribed one (``--circle-oversize-range``)."""
 
 OVERSIZE_STREAM = 2
