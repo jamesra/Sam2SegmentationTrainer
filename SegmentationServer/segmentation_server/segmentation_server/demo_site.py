@@ -64,12 +64,18 @@ CLIENT_HEADER = "X-Demo-Client"
 TOKEN_HEADER = "X-Demo-Token"
 # Requests running at once, and requests allowed to wait for a worker. Anything past both gets
 # a 503 straight away, so a burst cannot pile up threads or memory.
+# These limits protect the service (operator settings; set per host).
 _MAX_WORKERS = 8
 _MAX_PENDING = 16
 # A client that stops sending, or never reads, is dropped after this long.
 _SOCKET_TIMEOUT_SECONDS = 30
 # Segmenting one image takes seconds; this is the ceiling for a stuck one.
 _REQUEST_TIMEOUT_SECONDS = 120
+# Time allowed to send the 503 to a client that arrives with the pool full, and to join the server thread at stop.
+_REJECT_SOCKET_TIMEOUT_SECONDS = 2
+_JOIN_TIMEOUT_SECONDS = 5
+# Middle of the 8-bit range, for an image with no spread.
+_MID_GRAY = 128
 _MAX_IMAGE_BYTES = 64 * 1024 * 1024
 _MAX_JSON_BYTES = 1024 * 1024
 _MAX_POINTS = 256
@@ -210,7 +216,7 @@ class DemoHttpsServer(HTTPServer):
     def _refuse(self, request: Any) -> None:
         """Write a minimal 503 on the raw connection and close it."""
         try:
-            request.settimeout(2)
+            request.settimeout(_REJECT_SOCKET_TIMEOUT_SECONDS)
             request.sendall(
                 b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n"
                 b"Retry-After: 2\r\nConnection: close\r\n\r\n"
@@ -243,7 +249,7 @@ class DemoSite:
         """Stop accepting requests and wait for the accept thread."""
         self._httpd.shutdown()
         self._httpd.server_close()
-        self._thread.join(timeout=5)
+        self._thread.join(timeout=_JOIN_TIMEOUT_SECONDS)
 
 
 def demo_enabled(cli_value: Optional[bool]) -> bool:
@@ -607,7 +613,7 @@ def _level_plane(values: np.ndarray) -> np.ndarray:
     samples = np.asarray(values, dtype=np.float64)
     low, high = _imagej_display_limits(samples)
     if not np.isfinite(low) or not np.isfinite(high) or high <= low:
-        return np.full(samples.shape, 128, dtype=np.uint8)
+        return np.full(samples.shape, _MID_GRAY, dtype=np.uint8)
     scaled = (samples - low) * (255.0 / (high - low))
     scaled = np.nan_to_num(scaled, nan=0.0, posinf=255.0, neginf=0.0)
     return np.clip(scaled, 0, 255).astype(np.uint8)

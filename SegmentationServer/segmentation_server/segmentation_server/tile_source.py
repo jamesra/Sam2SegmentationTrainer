@@ -39,6 +39,8 @@ from segmentation_server.viking_volume import Tileset, TilesetLevel, VikingVolum
 logger = logging.getLogger(__name__)
 
 CELL = 1024
+# Refresh and retry intervals, the timeout and the worker count are operator settings (set per host); the fetch
+# workers set throughput only.
 DEFAULT_VOLUME_REFRESH_SECONDS = 3600.0
 # A VikingXML that could not be read is not asked for again until this has passed; its cells go to the client meanwhile.
 DEFAULT_FAILURE_RETRY_SECONDS = 120.0
@@ -82,7 +84,11 @@ def is_plain_mosaic_cell(coord: TileRef) -> bool:
     )
 
 
-@functools.lru_cache(maxsize=1024)
+# Display tables kept in memory (operator setting; one per section level in use; a table is small).
+CRUSH_LUT_CACHE_SIZE = 1024
+
+
+@functools.lru_cache(maxsize=CRUSH_LUT_CACHE_SIZE)
 def _crush_lut(crush: CrushInfo, downsample: int = 1) -> NDArray[np.uint8]:
     """The display table of a section's level, kept because every cell of that level shares it."""
     return display_lut(crush, downsample=downsample)

@@ -118,20 +118,28 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
+# Operator setting; set per host (SEGMENT_MAX_REQUESTED_TILES). PROVISIONAL: measure client round trips against walk
+# length on RC1/RC2 tracings; the value should cover the tiles of a typical first window without a second round.
 DEFAULT_MAX_REQUESTED_TILES = 8
 # A hairpin returns down cells the first arm already crossed, and each of them must be
 # predicted again once the returning arm reaches its neighbor. A re-predict reuses the
 # cached image embedding, so it costs only the decoder. The per-cell cap and the total
 # budget below stop a thin edge that keeps producing fresh seeds from predicting forever.
+# PROVISIONAL: count the predictions per cell of real hairpin tracings; the cap should sit above their p99.
 MAX_PREDICTIONS_PER_CELL = 4
+# PROVISIONAL: take the p99 of predictions per request over real tracings; the budget should sit above it.
 DEFAULT_MAX_PREDICTIONS = 96
 # Hard stop for the walk, in distinct cells. 48 cores cover about 3.5k x 3.5k pixels.
+# PROVISIONAL: take the largest structure a user traces (cells walked, p99); the budget should sit above it.
 DEFAULT_MAX_CELLS = 48
 # A box prompt clipped to less than this on a side says nothing useful about the object.
 MIN_BOX_SIDE = 16
 # Logit a mask prompt gives the pixels it covers: confidently object, well inside SAM2's mask_input range.
+# PROVISIONAL (legacy-flat-v1 value, prompt_encodings.py; the v6 encoder uses SEED_LOGIT/CORRECTION_LOGIT): compare
+# walk results at this logit against the trained seed (+10) and correction (+3) values on a validation set.
 MASK_PROMPT_LOGIT = 8.0
 # Logit a background rectangle gives where nothing positive is known: it only says "most likely background".
+# PROVISIONAL: not a trained value; measure IoU on a validation set at 0, 2 and 3 (the trained correction logit).
 BACKGROUND_RECT_LOGIT = 2.0
 # A frontier is tried once per square of this many mosaic pixels, so one that stays uncovered cannot loop.
 FRONTIER_TRY_PX = 64

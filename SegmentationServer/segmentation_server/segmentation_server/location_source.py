@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 
 SELECT = "ID,ParentID,TypeCode,Z,X,Y,MosaicShape,LastModified,Radius"
 EXPAND = "Parent($select=ID,TypeID,ParentID;$expand=Type($select=ID,ParentID))"
+# OData page and filter-batch sizes. PROVISIONAL: confirm the annotation server's $top cap and URL length limit.
 PAGE_SIZE = 500
 # The neighbours a prompt may use (the Viking provider's rule): circles, polygons and curve polygons of structures whose
 # type is Cell (1) or a child type of Cell, which is what the model saw as negatives in training.
@@ -50,6 +51,7 @@ STRUCTURES_PER_QUERY = 50
 # Candidates are kept when their bounds meet the provider's reach grown by this much (mosaic pixels): bounds here come
 # from the WKT control points, the provider's from its curve fit, and the provider filters exactly afterwards.
 REACH_MARGIN = 64.0
+# Cache lifetimes, section count and HTTP timeout: operator settings (set per host); the timeout protects the service.
 SECTION_SECONDS = 60.0
 SECTIONS_KEPT = 16
 STRUCTURE_SECONDS = 600.0

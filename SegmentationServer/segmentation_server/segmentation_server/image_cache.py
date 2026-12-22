@@ -35,6 +35,7 @@ from segmentation_server.tile_work import tile_work
 
 logger = logging.getLogger(__name__)
 
+# Cache caps and lifetimes below are operator settings; set per host (command-line flags).
 DEFAULT_MAX_MEMORY_BYTES = 8 * 1024**3
 """Host memory for the cache: encoded tile bytes plus the embeddings moved off the GPU."""
 DEFAULT_GPU_MAX_BYTES = 512 * 1024**2
@@ -45,8 +46,12 @@ DEFAULT_TTL_SECONDS = 300
 # A cached entry holds about 10 MiB of embedding, so this count is not what protects the GPU: the GPU tier's byte
 # cap is. The count only bounds host bookkeeping for ad-hoc uploads.
 DEFAULT_MAX_ENTRIES = 4096
+# PROVISIONAL: log the pull rate of a healthy run and of a thrashing one; set the window and count between them.
 THRASH_WINDOW_SECONDS = 60.0
 THRASH_PULLS = 30
+# Background warming adds a tile only while the GPU tier is under this fraction full. PROVISIONAL: measure prefetch
+# evictions against this fraction on the serving host.
+PREFETCH_GPU_HEADROOM = 0.8
 """Pulls from host memory within ``THRASH_WINDOW_SECONDS`` that are reported as thrashing."""
 
 
@@ -462,7 +467,7 @@ class ImageCache:
             self._coord_index[tile_key] = image_id
         return image_id, False
 
-    async def has_room_to_warm(self, headroom: float = 0.8) -> bool:
+    async def has_room_to_warm(self, headroom: float = PREFETCH_GPU_HEADROOM) -> bool:
         """True when a background warming may add a tile without taking another's place: no cap is hit, the GPU is not
         under pressure, and the embeddings on the GPU fill at most ``headroom`` of their tier."""
         async with self._lock:

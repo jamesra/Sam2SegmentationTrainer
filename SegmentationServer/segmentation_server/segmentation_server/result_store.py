@@ -62,6 +62,7 @@ CONTEXT_SCHEME = "context-v1"
 _TICKS_AT_UNIX_EPOCH = 621_355_968_000_000_000
 _VOLUME_FILE = re.compile(r"[^A-Za-z0-9._-]")
 # Eviction runs at most this often per volume; it is a sweep over the table, not per insert.
+# PROVISIONAL: measure the sweep time on a full 16 GiB volume file; the interval should be well above it.
 _EVICT_INTERVAL_SECONDS = 60.0
 # The per-volume size limit when SEGMENTATION_RESULTS_MAX_BYTES is unset. It keeps
 # about 150,000 answers per volume (RC1 rows on 10571, 2026-11-20: 343 KB raw, 110 KB compressed on average).
@@ -70,7 +71,6 @@ DEFAULT_MAX_BYTES = 16 * 1024**3
 # at 0.3-0.5 MB; the largest kept set so far is 2,460 cells (1.19 GB). A kept row is never evicted: past this limit a
 # new kept row is refused (KeptStoreFull).
 DEFAULT_KEPT_MAX_BYTES = 8 * 1024**3
-# zlib level for model responses: float16 logits compress about 3 times; higher levels gain little for the time.
 RESULTS_VERSION = 1
 """Bump in the same commit as any change that alters outlines (growth, seams, prompt building, thresholds, mask
 post-processing), like ``PROMPT_ENCODING_VERSION`` for prompts. Cached rows of another version are never hit again and
@@ -84,7 +84,10 @@ def results_version() -> str:
     return f"results-v{RESULTS_VERSION}"
 
 
+# zlib level for model responses: float16 logits compress about 3 times; higher levels gain little for the time.
 _ZLIB_LEVEL = 6
+# How long a connection waits on another writer's lock before failing (protects the service from a stuck writer).
+SQLITE_BUSY_TIMEOUT_SECONDS = 30.0
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS segmentation (
@@ -433,7 +436,7 @@ class ResultStore:
     def _connect(path: Path) -> sqlite3.Connection:
         # A connection per call: several model containers and threads share a file, and WAL lets readers through
         # while one of them writes.
-        connection = sqlite3.connect(str(path), timeout=30.0)
+        connection = sqlite3.connect(str(path), timeout=SQLITE_BUSY_TIMEOUT_SECONDS)
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA foreign_keys=ON")
         return connection

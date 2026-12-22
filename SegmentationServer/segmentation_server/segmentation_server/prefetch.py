@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 # How long a queue lives without a call, and the most tiles one call queues (nearest sections first).
 DEFAULT_IDLE_SECONDS = 15 * 60.0
+# The same cap as server.MAX_HELD_TILES_CELLS by design (one prefetch batch); each is its own setting. Operator setting.
 DEFAULT_MAX_TILES = 256
 # How long the worker waits before it asks again whether it may warm.
 _GATE_POLL_SECONDS = 1.0

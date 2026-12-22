@@ -19,6 +19,7 @@ import numpy as np
 import torch
 from numpy.typing import NDArray
 
+import prompt_encoders.v6 as enc
 import sam2
 from sam2.build_sam import build_sam2
 from sam2.sam2_image_predictor import SAM2ImagePredictor
@@ -44,6 +45,7 @@ from segmentation_server.mask_utils import (
 
 logger = logging.getLogger(__name__)
 
+# Operator setting; set per host. One embedding is about 10 MiB (embedding_store.py), so 1 GiB leaves room for the next tile.
 GPU_RESERVE_BYTES = 1024 ** 3
 """Memory the next tile embedding needs free (card free memory plus this process's reusable blocks); below it the
 embedding cache drops tiles (:meth:`SegmentationModel.gpu_memory_under_pressure`)."""
@@ -57,8 +59,10 @@ _DIGEST_ATTR = "_viking_pixel_digest"
 # A cached tile predictor's embedding while the image cache keeps it in host memory instead of on the GPU.
 _HOST_COPY_ATTR = "_viking_host_embedding"
 # SAM2's mask decoder works at 1/4 of its 1024 input, and its prompt encoder takes a mask prompt at that size.
-_SAM2_LOW_RES = 256
+_SAM2_LOW_RES = enc.LOW_RES
 # Logits handed to SAM2 as a mask prompt are kept within this magnitude.
+# PROVISIONAL: serve-train-prompt-parity item 1 (training saw encoded values within the v6 LOGIT_CLIP of 10); settle by
+# comparing masks with the clamp at 10 and 20 on a validation set.
 _MASK_INPUT_LIMIT = 20.0
 # Radius in image pixels of the disc around each positive point that is forced to foreground in the
 # chosen mask, so the pixel the user clicked is never reported as background.
@@ -72,6 +76,7 @@ DISK_BLOB_FORMAT = embedding_codec.FORMAT
 # is a corrupt or foreign file and is discarded instead of installed on the predictor.
 _MAX_DISK_HIGH_RES_LEVELS = 4
 _MAX_DISK_IMAGE_SIDE = 65536
+# Any fixed seed gives the same eager and compiled inputs; this one is a date.
 _PARITY_SEED = 20261002
 
 COMPILE_OFF = "off"

@@ -39,6 +39,8 @@ Box = Tuple[int, int, int, int]
 # A range or a rectangle side shorter than this is noise on a speckled mask edge, not a crossing.
 MIN_SEED_SIDE = 16
 # At most this many extra point clicks go in one prompt, longest ranges first.
+# PROVISIONAL: serve-train-prompt-parity item 4 (training used 1-9 clicks at least 15 px inside the cell); measure IoU
+# against the number of extra clicks on a validation set to settle the cap.
 MAX_EXTRA_CLICKS = 24
 # The band N sees of P's core is CORE_MARGIN deep. The rectangle stops this far short of the far
 # edge of the band, which is the border of N's window: SAM2 treats an image border as an object

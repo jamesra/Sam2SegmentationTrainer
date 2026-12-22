@@ -25,6 +25,7 @@ from segmentation_server.image_cache import TileCacheKey
 
 logger = logging.getLogger(__name__)
 
+# Operator settings; set per host (SEGMENTATION_TILE_RAM_BYTES, SEGMENTATION_TILE_CACHE_MAX_BYTES).
 DEFAULT_RAM_BYTES = 2 * 1024**3
 DEFAULT_DISK_BYTES = 8 * 1024**3
 # How a key becomes a file name. It is the disk store's stamp, so changing it purges the files made the old way.

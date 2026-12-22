@@ -53,6 +53,7 @@ def _directory_bytes(directory: Path) -> int:
     return total
 
 
+# Operator setting; set per host (SEGMENTATION_EMBEDDING_RAM_ENTRIES). About 40 MiB at 10 MiB per embedding.
 DEFAULT_RAM_ENTRIES = 4
 
 

@@ -74,6 +74,7 @@ from segmentation_server.image_cache import (
     TileCacheKey,
 )
 from segmentation_server.debug_dump import dump_enabled, dump_growth
+from segmentation_server.healthcheck import DEFAULT_PORT as _HEALTHCHECK_DEFAULT_PORT
 from segmentation_server.healthcheck import forget_listening_port, record_listening_port
 from segmentation_server.responses import build_island_result
 from segmentation_server.prompt_log import describe_prompts
@@ -181,6 +182,7 @@ class RequestLimits:
     named in the message with the limit that was hit.
     """
 
+    # Defaults below protect the service (operator settings; set per host by the environment variables in from_env).
     max_tiles: int = 64
     max_points: int = 512
     max_shapes: int = 512
@@ -218,6 +220,7 @@ class _AnswerTimeout(Exception):
     """The client did not answer a TilesNeeded, or upload a tile it was asked for, within the idle limit."""
 
 
+# Protects the service: an idle client releases its cache pins and stream slot after this long (operator setting; set per host).
 DEFAULT_TILE_ANSWER_TIMEOUT_SECONDS = 60.0
 
 
@@ -236,6 +239,8 @@ def tile_answer_timeout_seconds() -> float:
         return DEFAULT_TILE_ANSWER_TIMEOUT_SECONDS
 
 
+# Operator setting; set per host. PROVISIONAL: measure the time from a client's TilesNeeded to its tile reaching the
+# cache on the serving host; the wait should cover its p95 so a second stream rarely asks its own client.
 DEFAULT_TILE_SHARE_TIMEOUT_SECONDS = 5.0
 
 
@@ -255,10 +260,34 @@ def tile_share_timeout_seconds() -> float:
         return DEFAULT_TILE_SHARE_TIMEOUT_SECONDS
 
 
+# Protects the service (operator setting; set per host).
 DEFAULT_MAX_CONCURRENT_RPCS = 256
 
-# Most cells one GetHeldTiles call may name: a prefetch batch, not a section.
+# Most cells one GetHeldTiles call may name: a prefetch batch, not a section. The same cap as prefetch.DEFAULT_MAX_TILES
+# by design (a held-tiles query answers about one prefetch batch); each is kept as its own setting.
 MAX_HELD_TILES_CELLS = 256
+
+# Weight of the newest sample in the recent-latency average GetServerStatus reports (reporting only; chosen by eye).
+LATENCY_EMA_ALPHA = 0.3
+# GetServerStatus answers from a cache this long. PROVISIONAL: measure the status call's cost under load; the value
+# should keep a status poll loop from competing with segmentation work.
+SERVER_STATUS_CACHE_SECONDS = 1.0
+# Wait before the process exits so the current RPC can send UNAVAILABLE. PROVISIONAL: measure the time to flush that
+# response on the serving host.
+RESTART_DELAY_SECONDS = 0.25
+# Interval at which a running walk checks whether its client dropped the RPC. PROVISIONAL: measure how long a
+# cancelled walk takes to stop against this poll interval.
+RPC_CANCEL_POLL_SECONDS = 0.05
+# Largest gRPC message in either direction (wire limit; a 1024 px PNG tile and a logits answer are far smaller).
+GRPC_MAX_MESSAGE_BYTES = 64 * 1024 * 1024
+# Size of the gRPC callback thread pool and of the SAM2 inference pool (operator settings; set per host with
+# --workers and --inference-workers; one inference worker because extra ones contend for GPU memory).
+DEFAULT_GRPC_WORKERS = 10
+DEFAULT_INFERENCE_WORKERS = 1
+# Interval at which startup polls for the certificate files (protects the start-up wait; see DEFAULT_TLS_WAIT_SECONDS).
+TLS_POLL_SECONDS = 2.0
+# Grace given to in-flight RPCs when the server stops (operator setting; shorter than SHUTDOWN_DRAIN_SECONDS).
+SERVER_STOP_GRACE_SECONDS = 5
 
 
 def max_concurrent_rpcs_from_env() -> int:
@@ -551,6 +580,10 @@ def _client_identity(context: Any) -> str:
     return f"peer={peer if isinstance(peer, str) else '?'} agent={agent or '?'}"
 
 
+# Bytes of the hash in a session tag (8 hex characters): a label for log lines and dump names, not a key.
+SESSION_TAG_BYTES = 4
+
+
 def _session_tag(grid: Any, foreground: List[Click], background: List[Click]) -> str:
     """Short stable tag for one prompt set, used in log lines and debug dump names."""
     return hashlib.blake2s(
@@ -563,7 +596,7 @@ def _session_tag(grid: Any, foreground: List[Click], background: List[Click]) ->
             sorted(foreground),
             sorted(background),
         )).encode(),
-        digest_size=4,
+        digest_size=SESSION_TAG_BYTES,
     ).hexdigest()
 
 
@@ -604,7 +637,9 @@ class RequestLoadTracker:
             if self._samples == 0:
                 self._recent_latency_ms = elapsed_ms
             else:
-                self._recent_latency_ms = 0.3 * elapsed_ms + 0.7 * self._recent_latency_ms
+                self._recent_latency_ms = (
+                    LATENCY_EMA_ALPHA * elapsed_ms + (1 - LATENCY_EMA_ALPHA) * self._recent_latency_ms
+                )
             self._samples += 1
 
     def snapshot(self) -> Tuple[int, float]:
@@ -652,12 +687,12 @@ class SegmentationServicer(SegmentationServiceServicer):
         server_start_time: Optional[float] = None,
         model: Optional[SegmentationModel] = None,
         image_cache: Optional[ImageCache] = None,
-        inference_workers: int = 1,
+        inference_workers: int = DEFAULT_INFERENCE_WORKERS,
         exit_process: Callable[[int], None] = os._exit,
         compile_image_encoder: bool = True,
         tile_store: Optional[TileStore] = None,
         tile_source: Optional[TileSource] = None,
-        status_cache_seconds: float = 1.0,
+        status_cache_seconds: float = SERVER_STATUS_CACHE_SECONDS,
         clock: Callable[[], float] = time.monotonic,
         cache_gpu_max_bytes: int = DEFAULT_GPU_MAX_BYTES,
         cache_tile_idle_seconds: float = DEFAULT_TILE_IDLE_SECONDS,
@@ -834,7 +869,7 @@ class SegmentationServicer(SegmentationServiceServicer):
         if callable(release):
             release()
 
-    def _schedule_process_exit(self, delay_seconds: float = 0.25) -> None:
+    def _schedule_process_exit(self, delay_seconds: float = RESTART_DELAY_SECONDS) -> None:
         """Exit after the current RPC can send UNAVAILABLE. Docker then restarts us."""
         def _exit() -> None:
             self._exit_process(1)
@@ -848,7 +883,7 @@ class SegmentationServicer(SegmentationServiceServicer):
         self,
         exc: BaseException,
         context: ServicerContext,
-        delay_seconds: float = 0.25,
+        delay_seconds: float = RESTART_DELAY_SECONDS,
     ) -> None:
         logger.critical(
             "CUDA context lost (%s); exiting so Docker can restart the process",
@@ -2234,7 +2269,7 @@ class SegmentationServicer(SegmentationServiceServicer):
                 if context.cancelled():
                     stop_growth.set()
                     return
-                await asyncio.sleep(0.05)
+                await asyncio.sleep(RPC_CANCEL_POLL_SECONDS)
         except asyncio.CancelledError:
             return
 
@@ -2619,7 +2654,10 @@ class SegmentationServicer(SegmentationServiceServicer):
 
 
 
-DEFAULT_TLS_PORT = 443
+# Defined once in healthcheck.DEFAULT_PORT (this module imports healthcheck, not the reverse).
+DEFAULT_TLS_PORT = _HEALTHCHECK_DEFAULT_PORT
+# Policy values (operator settings; set per host). The wait covers the certificate renewer writing the files on first
+# start; the drain bounds how long a stopping server waits for in-flight RPCs.
 DEFAULT_TLS_WAIT_SECONDS = 120.0
 SHUTDOWN_DRAIN_SECONDS = 30.0
 
@@ -2669,7 +2707,7 @@ def require_tls_pem_paths(
     cert_path: Optional[str] = None,
     key_path: Optional[str] = None,
     wait_seconds: Optional[float] = None,
-    poll_seconds: float = 2.0,
+    poll_seconds: float = TLS_POLL_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> Tuple[str, str]:
@@ -2789,8 +2827,8 @@ def create_server(
     *,
     port: int,
     credentials: Any,
-    max_workers: int = 10,
-    inference_workers: int = 1,
+    max_workers: int = DEFAULT_GRPC_WORKERS,
+    inference_workers: int = DEFAULT_INFERENCE_WORKERS,
     cache_ttl_seconds: int = DEFAULT_TTL_SECONDS,
     cache_max_memory_bytes: int = DEFAULT_MAX_MEMORY_BYTES,
     cache_max_images: int = DEFAULT_MAX_ENTRIES,
@@ -2822,8 +2860,8 @@ def create_server(
             # Past it a call fails with RESOURCE_EXHAUSTED before it reaches a handler.
             maximum_concurrent_rpcs=max_concurrent_rpcs_from_env(),
             options=[
-                ('grpc.max_send_message_length', 64 * 1024 * 1024),
-                ('grpc.max_receive_message_length', 64 * 1024 * 1024),
+                ('grpc.max_send_message_length', GRPC_MAX_MESSAGE_BYTES),
+                ('grpc.max_receive_message_length', GRPC_MAX_MESSAGE_BYTES),
             ],
         )
         servicer = SegmentationServicer(
@@ -2868,8 +2906,8 @@ def install_stop_handlers(loop: asyncio.AbstractEventLoop, request_stop: Callabl
 
 async def serve(
     port: int = DEFAULT_TLS_PORT,
-    max_workers: int = 10,
-    inference_workers: int = 1,
+    max_workers: int = DEFAULT_GRPC_WORKERS,
+    inference_workers: int = DEFAULT_INFERENCE_WORKERS,
     cache_ttl_seconds: int = DEFAULT_TTL_SECONDS,
     cache_max_memory_bytes: int = DEFAULT_MAX_MEMORY_BYTES,
     cache_max_images: int = DEFAULT_MAX_ENTRIES,
@@ -2902,7 +2940,7 @@ async def serve(
     # Import here so demo_site can import resolve_tls_pem_paths without a cycle.
     from segmentation_server.demo_site import start_demo_site
 
-    grace_seconds = 5
+    grace_seconds = SERVER_STOP_GRACE_SECONDS
     server: Any = None
     stop_requested = False
 

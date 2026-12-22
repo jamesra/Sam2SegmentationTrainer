@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 ENV_ENABLE = "SEGMENTATION_DEBUG_DUMP"
 ENV_DIR = "SEGMENTATION_DEBUG_DUMP_DIR"
+# Newest dumps kept (operator setting; set per host).
 MAX_DUMPS = 40
 
 

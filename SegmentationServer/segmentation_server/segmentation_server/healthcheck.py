@@ -20,7 +20,9 @@ import grpc
 
 from segmentation_grpc import SegmentationServiceStub, ServerStatusRequest
 
+# The gRPC TLS port inside the container (the one definition; server.DEFAULT_TLS_PORT reads it).
 DEFAULT_PORT = 443
+# Protects Docker's health probe from hanging on a dead listener (operator setting).
 TIMEOUT_SECONDS = 5.0
 _LIVE_PATH = re.compile(r"[\\/]live[\\/]([^\\/]+)[\\/][^\\/]+$")
 

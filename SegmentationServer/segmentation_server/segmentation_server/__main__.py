@@ -18,7 +18,14 @@ from segmentation_server.image_cache import (
     DEFAULT_TILE_IDLE_SECONDS,
     DEFAULT_TTL_SECONDS,
 )
-from segmentation_server.server import DEFAULT_TLS_PORT, PortBindError, TlsConfigurationError, serve
+from segmentation_server.server import (
+    DEFAULT_GRPC_WORKERS,
+    DEFAULT_INFERENCE_WORKERS,
+    DEFAULT_TLS_PORT,
+    PortBindError,
+    TlsConfigurationError,
+    serve,
+)
 from segmentation_server.tile_work import install_queued_console_logging
 
 logger = logging.getLogger(__name__)
@@ -49,13 +56,13 @@ async def main() -> None:
                         help=f'The TLS gRPC port to listen on (default: SEGMENTATION_TLS_PORT, else {DEFAULT_TLS_PORT}). '
                              'The container health check dials this port.')
     parser.add_argument('--port', type=int, default=None, help=argparse.SUPPRESS)
-    parser.add_argument('--workers', type=int, default=10,
-                        help='gRPC callback thread pool size (default: 10)')
+    parser.add_argument('--workers', type=int, default=DEFAULT_GRPC_WORKERS,
+                        help=f'gRPC callback thread pool size (default: {DEFAULT_GRPC_WORKERS})')
     parser.add_argument(
         '--inference-workers',
         type=int,
-        default=1,
-        help='SAM2 inference thread pool size (default: 1; extra workers usually contend for GPU memory)',
+        default=DEFAULT_INFERENCE_WORKERS,
+        help=f'SAM2 inference thread pool size (default: {DEFAULT_INFERENCE_WORKERS}; extra workers usually contend for GPU memory)',
     )
     parser.add_argument('--generate-grpc', action='store_true',
                         help='Regenerate Python gRPC stubs from the proto before starting')

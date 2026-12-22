@@ -127,6 +127,8 @@ class PolygonShape(NamedTuple):
 
 def _simplify_ring(contour: NDArray) -> Optional[PolygonArray]:
     """Douglas-Peucker simplify one contour at 0.5% of its length; None when under 3 points remain."""
+    # PROVISIONAL: 0.5% of the contour length; measure outline area change against the full-resolution mask on validation
+    # cells. A change here alters outlines, so bump RESULTS_VERSION.
     epsilon = 0.005 * cv2.arcLength(contour, True)
     approx = cv2.approxPolyDP(contour, epsilon, True)
     ring = approx.reshape(-1, 2)
@@ -179,6 +181,8 @@ def get_mask_bounds(mask: MaskArray) -> Tuple[int, int, int, int]:
     return int(min_col), int(min_row), int(max_col - min_col + 1), int(max_row - min_row + 1)
 
 
+# PROVISIONAL: measure the area of real interior holes (fixed) against genuine lumina on validation cells; a change
+# alters outlines, so bump RESULTS_VERSION.
 def fill_small_holes(mask: MaskArray, hole_threshold: float = 0.03) -> MaskArray:
     """Fill interior holes smaller than ``hole_threshold`` of the True area, in pixels.
 

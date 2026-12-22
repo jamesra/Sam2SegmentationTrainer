@@ -31,6 +31,7 @@ from segmentation_server.user_agent import USER_AGENT
 logger = logging.getLogger(__name__)
 
 DEFAULT_CLIENT_ID = "segmentation"
+# Refresh intervals and the HTTP timeout: operator settings (set per host); the timeout protects the service.
 DEFAULT_REFRESH_SECONDS = 600.0
 # How soon an unknown context id may trigger another refresh.
 UNKNOWN_CONTEXT_REFRESH_SECONDS = 60.0
