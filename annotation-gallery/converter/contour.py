@@ -20,10 +20,10 @@ Ring = np.ndarray  # (n, 2) float64, closed: last row equals the first
 
 # A hole must be at least this share of the exterior's area to be kept (the server fills smaller ones, too).
 MIN_HOLE_FRACTION = 0.03
-SMOOTHING_SIGMA = 0.5
+SMOOTHING_SIGMA = 0.5  # PROVISIONAL: IoU of the outline against the server's own mask at sigma 0.25, 0.5, 1.0 would settle it
 # Samples of "certainly not object" added around the grid so a shape touching the crop edge still closes.
 PAD = 2
-PAD_VALUE = -20.0
+PAD_VALUE = -20.0  # PROVISIONAL: the outline's change at -5, -20, -50 for shapes touching the crop edge would settle it
 
 
 @dataclass

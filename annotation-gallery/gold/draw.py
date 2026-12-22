@@ -109,7 +109,7 @@ def next_unused(ordered: Sequence[int], used: Iterable[int], count: int = 1) -> 
     return [location_id for location_id in ordered if location_id not in taken][: max(0, count)]
 
 
-MIN_WINDOW_SHARE = 0.25
+MIN_WINDOW_SHARE = 0.25  # PROVISIONAL: the gold set's z distribution at 0.1, 0.25, 0.5 would settle it
 
 
 def choose_window(seed: int, location_id: int, windows: Sequence[Dict[str, Any]], mask_pixels: Callable[[Dict[str, Any]], int]) -> Dict[str, Any]:

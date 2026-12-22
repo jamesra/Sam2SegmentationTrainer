@@ -15,7 +15,7 @@ from converter import odata
 from converter.seg_client import SegmentationFailed
 
 CARD_SIZE = 1024
-MARGIN = 48
+MARGIN = 48  # PROVISIONAL: IoU against the original outline for margins 16, 32, 48, 64 on RC1 and RC2 cards would settle it
 
 Bounds = Tuple[float, float, float, float]
 

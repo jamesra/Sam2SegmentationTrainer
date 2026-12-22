@@ -32,12 +32,12 @@ from crops_path import crops_dir_for
 from PIL import Image
 
 THUMB_SIZES = frozenset({512, 384, 256})
-JPEG_QUALITY = 90
+JPEG_QUALITY = 90  # chosen by eye for display thumbnails; they never reach training
 IMAGE_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
 _CROP_SUFFIXES = (".png", ".jpg", ".jpeg")
 # Few enough that the HTTP threads (catalog, on-demand thumbnails) keep a share of the CPU while a backfill runs.
 _ENCODE_WORKERS = 4
-_WATCH_INTERVAL_S = 5.0
+_WATCH_INTERVAL_S = 5.0  # operator choice: how soon a changed crop gets new thumbnails versus the cost of a folder scan
 _WATCH_FOLDERS = ("images", "masks", "ignored")
 # Rewritten by Update All; a card layer depends on its tile's circles, so a change starts a pass.
 _WATCH_FILES = ("circle_annotations.json",)

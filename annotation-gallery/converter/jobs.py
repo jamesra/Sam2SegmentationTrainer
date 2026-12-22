@@ -25,7 +25,7 @@ from converter import builder as builder_module
 from converter import engines, odata
 from converter import serverreview
 from converter.engines.tiled import ordered_tilesets
-from converter.seg_client import SegmentationClient, context_for
+from converter.seg_client import GRPC_CHANNEL_OPTIONS, SegmentationClient, context_for
 from converter.tilesource import TileCache, Volume, load_volume, viking_xml_url
 
 LOGGER = logging.getLogger("converter.jobs")
@@ -63,10 +63,7 @@ def default_client(environ: Optional[Dict[str, str]] = None) -> SegmentationClie
         raise ConverterNotConfigured("GALLERY_SEGMENTATION_TARGET is not set (host:port of the segmentation server)")
     ca = (mapping.get("GALLERY_SEGMENTATION_CA") or "").strip()
     roots = Path(ca).read_bytes() if ca else None
-    options = [
-        ("grpc.max_receive_message_length", 256 * 1024 * 1024),
-        ("grpc.max_send_message_length", 256 * 1024 * 1024),
-    ]
+    options = list(GRPC_CHANNEL_OPTIONS)
     name = (mapping.get("GALLERY_SEGMENTATION_TLS_NAME") or "").strip()
     if name:
         options.append(("grpc.ssl_target_name_override", name))
@@ -313,6 +310,7 @@ def write_source(
         path.write_text(json.dumps(document, indent=1), encoding="utf-8")
 
 
+# How long the list of volumes the segmentation server cannot read is reused; protects the server from a status call per request.
 MISSING_IMAGES_SECONDS = 60.0
 _MISSING_LOCK = threading.Lock()
 # (when read, the lower-case names of the volumes the server reads; None when every volume can be built)

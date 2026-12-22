@@ -174,7 +174,7 @@ NUM_CLOSED_CURVE_INTERPOLATIONS = 10
 
 _CURVATURE_ANGLE_DEG = 10.0
 _CURVATURE_DISTANCE_THRESHOLD = 0.0625  # 0.25² in TryAddTPointsAboveThreshold
-_MAX_CURVE_RECURSION = 32
+_MAX_CURVE_RECURSION = 32  # PROVISIONAL: the deepest recursion reached on real RC1 and RC2 shapes would settle it
 
 Point = tuple[float, float]
 

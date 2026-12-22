@@ -109,9 +109,9 @@ def _with_original(bitmask, crops: Path, image_key: str, location_id: int):
         return bitmask, 0
     if original.shape != bitmask.shape:
         original = np.asarray(Image.fromarray(original).resize(bitmask.shape[::-1], Image.Resampling.NEAREST))
-    if not (original > 127).any():
+    if not (original > crops_path.MASK_ON_THRESHOLD).any():
         return bitmask, 0
-    return np.where(original > 127, 255, bitmask).astype("uint8"), 1
+    return np.where(original > crops_path.MASK_ON_THRESHOLD, 255, bitmask).astype("uint8"), 1
 
 
 def _mtime_ns(path: Path) -> int:

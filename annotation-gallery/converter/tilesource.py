@@ -33,7 +33,7 @@ from prompt_encoders.crush_display import CrushInfo, apply_display, display_lut
 from user_agent import USER_AGENT
 
 LOGGER = logging.getLogger("converter.tilesource")
-PROTOCOL_TILE = 1024
+PROTOCOL_TILE = 1024  # tile edge of the segmentation protocol and the model's input size (one definition; seg_client imports it)
 
 HttpGet = Callable[[str, Optional[Mapping[str, str]]], Tuple[int, Mapping[str, str], bytes]]
 

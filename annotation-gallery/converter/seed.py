@@ -31,7 +31,7 @@ SEEDABLE = (CIRCLE, POLYGON, CURVEPOLYGON, CLOSEDCURVE)
 
 RIM_FRACTION = 0.95
 # Clicks stay at least this many pixels inside the edge, so a thin shape still gets one.
-MIN_EDGE_DISTANCE = 2.0
+MIN_EDGE_DISTANCE = 2.0  # PROVISIONAL: IoU against the original outline for 1.0, 2.0, 4.0 on thin polygons would settle it
 
 
 class NotSeedable(Exception):

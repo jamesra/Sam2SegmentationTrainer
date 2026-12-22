@@ -37,7 +37,7 @@ from negatives_view import (
 from thumbs import THUMB_SIZES
 
 CARD_MASK_DIR = ("overlays", "cardmask")
-_MASK_THRESHOLD = 127
+_MASK_THRESHOLD = crops_path.MASK_ON_THRESHOLD
 _build_slots = threading.BoundedSemaphore(int(os.environ.get("GALLERY_CARDMASK_BUILDS", "4") or 4))
 # Background builders; each takes one of the build slots, so cards being viewed keep the rest. 0 turns it off.
 BACKFILL_WORKERS = int(os.environ.get("GALLERY_CARDMASK_BACKFILL_WORKERS", "2") or 0)

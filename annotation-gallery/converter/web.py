@@ -183,7 +183,7 @@ def batch_jsonl(crops: Path) -> bytes:
 
 
 MAX_EDIT_VERTICES = 20000
-MIN_EDIT_AREA = 4.0
+MIN_EDIT_AREA = 4.0  # PROVISIONAL: the smallest real structure area on RC1 and RC2 (pixels squared) would settle it
 
 
 class EditRejected(Exception):

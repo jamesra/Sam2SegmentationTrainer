@@ -28,12 +28,13 @@ import numpy as np
 from PIL import Image
 
 import catalog
+from crops_path import MASK_ON_THRESHOLD
 
 LOGGER = logging.getLogger("converter.merge")
 
 MERGED = "merged"
 # The union outline is simplified to within this many crop pixels before it replaces the survivor's proposal.
-UNION_TOLERANCE = 0.75
+UNION_TOLERANCE = 0.75  # PROVISIONAL: area change and vertex count of merged outlines at 0.5, 0.75, 1.0 would settle it
 
 
 def ensure_column(connection: sqlite3.Connection) -> None:
@@ -62,7 +63,7 @@ def _load_mask(crops: Path, card: sqlite3.Row) -> Optional[np.ndarray]:
     path = crops / "masks" / f"{card['image_key']}_{card['location_id']}.png"
     if not path.is_file():
         return None
-    return np.asarray(Image.open(path)) > 127
+    return np.asarray(Image.open(path)) > MASK_ON_THRESHOLD
 
 
 def _in_frame(mask: np.ndarray, card: sqlite3.Row, frame: sqlite3.Row) -> np.ndarray:

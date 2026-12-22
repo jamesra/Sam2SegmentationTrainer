@@ -25,6 +25,9 @@ from annotation_crops.card_scores import (
 )
 from annotation_crops.scores import ensure_location_scores_schema
 
+# Seconds a catalog query waits for another writer's lock before failing; protects the HTTP threads from a stuck writer.
+SQLITE_BUSY_TIMEOUT_S = 5.0
+
 SAM2_COLUMNS = (
     "sam2PredIou",
     "sam2ObjectScore",
@@ -117,10 +120,10 @@ def connect(crops: str | os.PathLike[str]) -> sqlite3.Connection:
     """Open (and create) the per-volume catalog database."""
     path = sqlite_path(crops)
     path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(str(path), timeout=5.0)
+    connection = sqlite3.connect(str(path), timeout=SQLITE_BUSY_TIMEOUT_S)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA journal_mode=WAL")
-    connection.execute("PRAGMA busy_timeout=5000")
+    connection.execute(f"PRAGMA busy_timeout={int(SQLITE_BUSY_TIMEOUT_S * 1000)}")
     _ensure_locations_schema(connection)
     return connection
 
@@ -223,8 +226,8 @@ def location_image_keys(crops: str | os.PathLike[str], location_ids: Iterable[in
     connection = connect(crops)
     keys: set[str] = set()
     try:
-        for start in range(0, len(ids), 500):
-            chunk = ids[start:start + 500]
+        for start in range(0, len(ids), _IN_CHUNK):
+            chunk = ids[start:start + _IN_CHUNK]
             marks = ",".join("?" * len(chunk))
             for row in connection.execute(
                 f"SELECT DISTINCT image_key FROM locations WHERE location_id IN ({marks})", chunk
@@ -335,6 +338,7 @@ CARD_SCORE_FIELDS = (
     "cardIou", "cardCore", "cardSpill", "cardMismatch", "cardModel", "cardScoredAt", "cardOld", "cardKind", "cardEpoch",
 )
 """``cardKind`` is "validation" (exact) or "train" (measured on the training pass); ``cardOld`` is of the same kind."""
+# Ids per SQL ``IN (...)`` list; each id is one bound variable, so this stays under SQLite's variable limit (limit set by SQLite).
 _IN_CHUNK = 500
 
 

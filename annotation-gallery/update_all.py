@@ -33,6 +33,7 @@ from urllib.parse import quote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 from catalog import connect
+from converter import odata
 from circle_update import (
     CIRCLE_TYPE_CODE,
     Circle,
@@ -56,10 +57,12 @@ _logger = logging.getLogger(__name__)
 
 STATE_FILE = "update_state.json"
 LOG_FILE = "update_all.log"
-PAGE_SIZE = int(os.environ.get("GALLERY_UPDATE_PAGE_SIZE", "500") or 500)
+PAGE_SIZE = int(os.environ.get("GALLERY_UPDATE_PAGE_SIZE", str(odata.PAGE_SIZE)) or odata.PAGE_SIZE)
+# Retried skipped ids per OData request; a short list stays inside Viking's 100-node $filter limit (see below).
 RETRY_BATCH = 50
 # Update Visible asks for its ids in lists this long: one OData request each, a few hundred bytes of URL.
 VISIBLE_BATCH = 200
+# Lines and errors shown in the status panel; chosen by eye (a longer list is not read).
 SKIP_LINES_KEPT = 200
 ERRORS_KEPT = 20
 
@@ -160,7 +163,7 @@ def http_get_json(url: str, *, max_page_size: int | None = None) -> dict[str, An
     if max_page_size:
         headers["Prefer"] = f"odata.maxpagesize={int(max_page_size)}"
     request = Request(url, headers=headers)
-    with urlopen(request, timeout=120) as response:
+    with urlopen(request, timeout=odata.ODATA_TIMEOUT_S) as response:
         payload = json.loads(response.read().decode("utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("OData response is not an object")

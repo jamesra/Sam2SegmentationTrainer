@@ -18,7 +18,10 @@ from user_agent import USER_AGENT
 
 SELECT = "ID,ParentID,TypeCode,Z,X,Y,OffEdge,MosaicShape,LastModified,Radius"
 EXPAND = "Parent($select=ID,TypeID,Label,ParentID;$expand=Type($select=ID,Name,ParentID))"
+# Rows asked for per OData page (``odata.maxpagesize``); the service's own maximum page, a limit set by Viking's OData.
 PAGE_SIZE = 500
+# Seconds to wait for one OData response; protects this process from a hung service.
+ODATA_TIMEOUT_S = 120.0
 
 GetJson = Callable[[str], Dict[str, Any]]
 
@@ -188,7 +191,7 @@ def locations_url(base: str, filter_expression: str) -> str:
     return f"{base.rstrip('/')}/Locations?{query}"
 
 
-def http_get_json(url: str, *, max_page_size: Optional[int] = PAGE_SIZE, timeout: float = 120.0) -> Dict[str, Any]:
+def http_get_json(url: str, *, max_page_size: Optional[int] = PAGE_SIZE, timeout: float = ODATA_TIMEOUT_S) -> Dict[str, Any]:
     headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
     if max_page_size:
         headers["Prefer"] = f"odata.maxpagesize={int(max_page_size)}"
@@ -291,6 +294,7 @@ class StructureRecord:
     type_parent_id: Optional[int]
 
 
+# Structures per OData query: Viking's OData rejects a $filter of more than 100 nodes (see update_all.py), so a short list stays inside it.
 STRUCTURES_PER_QUERY = 50
 
 

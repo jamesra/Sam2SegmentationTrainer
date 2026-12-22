@@ -18,10 +18,13 @@ import numpy as np
 from PIL import Image
 
 import catalog
+from converter.web import MAX_EDIT_VERTICES
+from crops_path import MASK_ON_THRESHOLD
 from gold import store
 
+# Request limit of this page's edit endpoint; a 1024 x 1024 8-bit PNG is far below it (operator choice).
 MAX_PNG_BYTES = 8 * 1024 * 1024
-MAX_VERTICES = 20000
+MAX_VERTICES = MAX_EDIT_VERTICES  # one vertex cap for both edit endpoints
 
 
 class EditRejected(Exception):
@@ -37,7 +40,7 @@ def _write_mask(path: Path, mask: np.ndarray) -> None:
 
 def _read_mask(path: Path) -> np.ndarray:
     with Image.open(path) as image:
-        return np.asarray(image.convert("L")) > 127
+        return np.asarray(image.convert("L")) > MASK_ON_THRESHOLD
 
 
 def _mask_from_rings(rings: Any, shape: tuple) -> np.ndarray:
@@ -68,7 +71,7 @@ def _mask_from_png(data: Any, shape: tuple) -> np.ndarray:
             image.load()
             if image.size != (shape[1], shape[0]):
                 raise EditRejected(f"the mask must be {shape[1]} x {shape[0]} pixels")
-            return np.asarray(image.convert("L")) > 127
+            return np.asarray(image.convert("L")) > MASK_ON_THRESHOLD
     except OSError:
         raise EditRejected("the mask image could not be read") from None
 

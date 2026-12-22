@@ -34,13 +34,32 @@ import grpc
 import numpy as np
 from PIL import Image
 
+from converter.tilesource import PROTOCOL_TILE
 from seg_proto import segmentation_pb2 as pb
 from seg_proto import segmentation_pb2_grpc as pb_grpc
 from seg_proto.Common import geometry_pb2 as geo
 
 LOGGER = logging.getLogger("converter.seg_client")
 
-TILE_SIZE = 1024
+TILE_SIZE = PROTOCOL_TILE  # the segmentation protocol's tile edge, defined once in tilesource.py
+
+# gRPC message cap in both directions: a limit set by the segmentation server's own channel options (value unknown; check the server).
+GRPC_MAX_MESSAGE_BYTES = 256 * 1024 * 1024
+GRPC_CHANNEL_OPTIONS = (
+    ("grpc.max_receive_message_length", GRPC_MAX_MESSAGE_BYTES),
+    ("grpc.max_send_message_length", GRPC_MAX_MESSAGE_BYTES),
+)
+
+# Retry policy for an unavailable server or a slow tile answer: protects the server from a retry storm.
+SEG_RETRY_ATTEMPTS = 4
+SEG_RETRY_BACKOFF_S = 5.0  # first wait; doubles each attempt
+# Per-call deadlines (seconds) for the short unary calls and the tile upload; protect this process from a hung server.
+SEG_CALL_TIMEOUT_S = 15
+SEG_TRACES_TIMEOUT_S = 30
+SEG_UPLOAD_TIMEOUT_S = 60
+# Idle and overall deadlines of one segment stream (seconds); protect this process from a hung server.
+SEG_IDLE_TIMEOUT_S = 120.0
+SEG_TOTAL_TIMEOUT_S = 900.0
 
 # Request limits of the server (proto comments): refused with RESOURCE_EXHAUSTED, never worth retrying.
 MAX_IMAGE_TILES = 64
@@ -355,14 +374,11 @@ class SegmentationClient:
         channel: Optional[grpc.Channel] = None,
         credentials: Optional[grpc.ChannelCredentials] = None,
         model_id: Optional[str] = None,
-        idle_timeout_seconds: float = 120.0,
-        total_timeout_seconds: float = 900.0,
+        idle_timeout_seconds: float = SEG_IDLE_TIMEOUT_S,
+        total_timeout_seconds: float = SEG_TOTAL_TIMEOUT_S,
     ) -> None:
         if channel is None:
-            options = [
-                ("grpc.max_receive_message_length", 256 * 1024 * 1024),
-                ("grpc.max_send_message_length", 256 * 1024 * 1024),
-            ]
+            options = list(GRPC_CHANNEL_OPTIONS)
             channel = (
                 grpc.secure_channel(target, credentials, options=options)
                 if credentials is not None
@@ -383,16 +399,16 @@ class SegmentationClient:
         self._channel.close()
 
     def status(self) -> "pb.ServerStatusResponse":
-        return self._stub.GetServerStatus(pb.ServerStatusRequest(), timeout=15)
+        return self._stub.GetServerStatus(pb.ServerStatusRequest(), timeout=SEG_CALL_TIMEOUT_S)
 
     def create_job(self, volume: str, *, title: str, kind: str, username: str = "", description: str = "") -> int:
         """A cache job: the server keeps every result linked to it (``SegmentTilesRequest.job_id``) until it is deleted."""
         request = pb.CreateJobRequest(volume=volume, title=title, kind=kind, username=username, description=description)
-        return int(self._stub.CreateJob(request, timeout=15).job_id)
+        return int(self._stub.CreateJob(request, timeout=SEG_CALL_TIMEOUT_S).job_id)
 
     def delete_job(self, volume: str, job_id: int) -> bool:
         """False when the server had no such job."""
-        return bool(self._stub.DeleteJob(pb.DeleteJobRequest(volume=volume, job_id=job_id), timeout=15).deleted)
+        return bool(self._stub.DeleteJob(pb.DeleteJobRequest(volume=volume, job_id=job_id), timeout=SEG_CALL_TIMEOUT_S).deleted)
 
     def put_manual_traces(
         self, annotation_context_id: int, traces: Sequence["pb.ManualTrace"], remove_location_ids: Sequence[int] = ()
@@ -402,7 +418,7 @@ class SegmentationClient:
         request = pb.PutManualTracesRequest(
             annotation_context_id=annotation_context_id, traces=traces, remove_location_ids=list(remove_location_ids)
         )
-        return self._stub.PutManualTraces(request, timeout=30)
+        return self._stub.PutManualTraces(request, timeout=SEG_TRACES_TIMEOUT_S)
 
     def model_id(self) -> Optional[str]:
         """The model id requests carry: the one given, else the one the server reports (it refuses requests without it
@@ -593,7 +609,7 @@ class SegmentationClient:
                 continue
             try:
                 self._stub.UploadTile(
-                    pb.UploadTileRequest(grid=grid, cell=grid_cell(cell.row, cell.col), image_data=data), timeout=60
+                    pb.UploadTileRequest(grid=grid, cell=grid_cell(cell.row, cell.col), image_data=data), timeout=SEG_UPLOAD_TIMEOUT_S
                 )
             except grpc.RpcError as error:
                 raise self._failure(error) from error
@@ -634,13 +650,13 @@ class SegmentationClient:
         retryable = code in (grpc.StatusCode.UNAVAILABLE,) or slow_answer
         return SegmentationFailed(f"{code.name if code else 'RPC'}: {detail}", code, retryable)
 
-    def segment_with_retry(self, *args, attempts: int = 4, backoff_seconds: float = 5.0, **kwargs) -> SegmentResult:
+    def segment_with_retry(self, *args, attempts: int = SEG_RETRY_ATTEMPTS, backoff_seconds: float = SEG_RETRY_BACKOFF_S, **kwargs) -> SegmentResult:
         """``segment`` retried with growing waits when the server is unavailable or timed out waiting for our tiles;
         nothing else is retried."""
         return self.retrying(lambda: self.segment(*args, **kwargs), attempts=attempts, backoff_seconds=backoff_seconds)
 
     @staticmethod
-    def retrying(call: Callable[[], SegmentResult], *, attempts: int = 4, backoff_seconds: float = 5.0) -> SegmentResult:
+    def retrying(call: Callable[[], SegmentResult], *, attempts: int = SEG_RETRY_ATTEMPTS, backoff_seconds: float = SEG_RETRY_BACKOFF_S) -> SegmentResult:
         """``call`` (one whole stream) retried as ``segment_with_retry`` retries."""
         for attempt in range(attempts):
             try:

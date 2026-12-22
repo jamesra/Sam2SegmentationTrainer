@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image
 
 import catalog
+from crops_path import MASK_ON_THRESHOLD
 from gold import draw
 
 SET_NAME = re.compile(r"gold-([A-Za-z0-9][A-Za-z0-9_.-]{0,39})")
@@ -183,7 +184,7 @@ def _mask_pixels(source_crops: Path):
     def count(row: Dict[str, Any]) -> int:
         try:
             with Image.open(source_crops / str(row["mask_relpath"])) as image:
-                return int(np.count_nonzero(np.asarray(image.convert("L")) > 127))
+                return int(np.count_nonzero(np.asarray(image.convert("L")) > MASK_ON_THRESHOLD))
         except OSError:
             return 0
 

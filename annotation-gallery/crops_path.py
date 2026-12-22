@@ -12,6 +12,9 @@ if (_repo / "annotation_crops" / "__init__.py").is_file():
     if root not in sys.path:
         sys.path.insert(0, root)
 
+MASK_ON_THRESHOLD = 127
+"""A stored mask PNG is 8-bit with 0 (off) and 255 (on); a pixel above this midpoint is on. One value for every module."""
+
 LEGACY_CROPS_SUBDIR = "AnnotationCrops"
 _FLAT_MARKERS = ("manifest.jsonl", "annotation_crops.sqlite")
 

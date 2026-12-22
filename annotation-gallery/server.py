@@ -245,8 +245,13 @@ def structure_ids_for_tag_pattern(
     return ids
 
 
+# Attempts and wait for a connection-level OData failure; protects the service from a retry storm (value: operator choice).
 ODATA_ATTEMPTS = 3
 ODATA_RETRY_DELAY_SECONDS = 1.0
+# Seconds to wait for one tag-lookup OData response; protects the HTTP threads from a hung service (operator choice).
+ODATA_LOOKUP_TIMEOUT_S = 30
+# Pages one tag lookup follows. PROVISIONAL: the largest tag match (pages of ``odata.PAGE_SIZE`` rows) on CPED and RC1 would settle it.
+ODATA_LOOKUP_PAGES = 40
 
 
 def _read_odata_json(url: str) -> Any:
@@ -259,7 +264,7 @@ def _read_odata_json(url: str) -> Any:
     for attempt in range(1, ODATA_ATTEMPTS + 1):
         request = Request(url, headers={"Accept": "application/json"})
         try:
-            with urlopen(request, timeout=30) as response:
+            with urlopen(request, timeout=ODATA_LOOKUP_TIMEOUT_S) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError:
             raise
@@ -287,7 +292,7 @@ def fetch_odata_location(base_url: str, location_id: int) -> dict[str, Any]:
     return payload
 
 
-def _odata_values(url: str, *, pages: int = 40) -> list[dict[str, Any]]:
+def _odata_values(url: str, *, pages: int = ODATA_LOOKUP_PAGES) -> list[dict[str, Any]]:
     """Follow OData pages and return entity objects. Stops after *pages* pages."""
     rows: list[dict[str, Any]] = []
     next_url: str | None = url
@@ -335,10 +340,17 @@ def cookie_attributes(environ: dict[str, str] | None = None, max_age: int | None
     return attrs
 
 
+# Policy values (seconds): longest session and cookie life (8 hours), shortest token life honoured, and the margin
+# taken off a token's life so it is dropped before Identity rejects it. Operator choices.
 SESSION_MAX_AGE = 8 * 3600
+TOKEN_MIN_LIFETIME_S = 60
+TOKEN_EXPIRY_SKEW_S = 30
+# Lifetime of the OIDC ``state`` cookie between the sign-in redirect and the callback (operator choice).
+OIDC_STATE_MAX_AGE_S = 600
 
 # The catalog of a big volume is tens of MB of JSON (CPED: 52k rows, 27 MB, ~4.5 s to build). It is rebuilt only when
 # the database or the review files change, and sent gzipped to browsers that accept it.
+CATALOG_GZIP_LEVEL = 5  # chosen by eye: a middle zlib level; PROVISIONAL: compare size and build time on CPED's 27 MB catalog
 _CATALOG_CACHE: dict[str, tuple[tuple, bytes, bytes]] = {}
 _CATALOG_LOCK = threading.Lock()
 
@@ -375,7 +387,7 @@ def catalog_body(crops: Path, volume: str, permission: str, crop_size: int) -> t
         {"volume": volume, "permission": permission, "cropSize": crop_size, "rows": rows,
          "split": read_split_file(crops)}
     ).encode("utf-8")
-    packed = gzip.compress(body, compresslevel=5)
+    packed = gzip.compress(body, compresslevel=CATALOG_GZIP_LEVEL)
     with _CATALOG_LOCK:
         _CATALOG_CACHE[key] = (stamp, body, packed)
     return body, packed
@@ -392,12 +404,12 @@ _TOKENS_LOCK = threading.Lock()
 def remember_token(token: str, expires_in: int) -> str:
     """Store an access token and return the session id that finds it."""
     sid = secrets.token_urlsafe(24)
-    lifetime = min(max(expires_in, 60), SESSION_MAX_AGE) if expires_in else SESSION_MAX_AGE
+    lifetime = min(max(expires_in, TOKEN_MIN_LIFETIME_S), SESSION_MAX_AGE) if expires_in else SESSION_MAX_AGE
     now = time.monotonic()
     with _TOKENS_LOCK:
         for key in [key for key, (_token, expiry) in _TOKENS.items() if expiry <= now]:
             del _TOKENS[key]
-        _TOKENS[sid] = (token, now + lifetime - 30)
+        _TOKENS[sid] = (token, now + lifetime - TOKEN_EXPIRY_SKEW_S)
     return sid
 
 
@@ -1138,7 +1150,7 @@ class GalleryHandler(BaseHTTPRequestHandler):
             viking_xml=(str(tiles.get("vikingXml")).strip() or None) if tiles.get("vikingXml") else None,
             tile_base=(str(tiles.get("base")).strip() or None) if tiles.get("base") else None,
             structure_id=structure_id,
-            type_codes=numbers("typeCodes") or (1, 4, 6, 7),
+            type_codes=numbers("typeCodes") or odata_module.DEFAULT_TYPE_CODES,
             z_min=optional_int("zMin"),
             z_max=optional_int("zMax"),
             channel=(body.get("channel") or None),
@@ -1614,7 +1626,7 @@ class GalleryHandler(BaseHTTPRequestHandler):
         url = oidc.login_url(redirect_uri, state)
         self.send_response(302)
         self.send_header("Location", url)
-        self.send_header("Set-Cookie", f"gallery_oidc_state={state}; {cookie_attributes(max_age=600)}")
+        self.send_header("Set-Cookie", f"gallery_oidc_state={state}; {cookie_attributes(max_age=OIDC_STATE_MAX_AGE_S)}")
         self.end_headers()
 
     def _handle_callback(self, query: dict[str, list[str]]) -> None:
