@@ -28,13 +28,14 @@ import urllib.request
 from pathlib import Path
 
 LINK_MAX_DZ = 2
-JUMP_LOG2 = (0.85, 1.15)
-SAME_RADIUS = 0.01
+JUMP_LOG2 = (0.85, 1.15)  # PROVISIONAL: radius-jump band; settle by reviewing flagged circles against the review verdicts
+SAME_RADIUS = 0.01  # PROVISIONAL: same-radius tolerance; settle with the distribution of radius differences in the exported circles
+ODATA_TIMEOUT_SECONDS = 300  # operator setting: longest wait for one OData page
 
 
 def _pages(url: str):
     while url:
-        with urllib.request.urlopen(url, timeout=300) as response:
+        with urllib.request.urlopen(url, timeout=ODATA_TIMEOUT_SECONDS) as response:
             payload = json.load(response)
         yield from payload["value"]
         url = payload.get("@odata.nextLink")

@@ -23,9 +23,21 @@ from PIL import Image
 from annotation_crops.prompt_encoding import DEFAULT_CIRCLE_TRUST, CircleAnnotationTrust, circle_negative_canvas
 
 CIRCLE_FILE_NAME = "circle_annotations.json"
-#: Fraction of a circle's true diameter that a prompt circle covers (training default, ``prompt.circle_diameter_scale``).
-DEFAULT_CIRCLE_DIAMETER_SCALE = 0.95
 """File the exporter writes in ``AnnotationCrops/``: circle annotations keyed by ``imageKey``."""
+
+#: Fraction of a circle's true diameter that a prompt circle covers (training default, ``prompt.circle_diameter_scale``).
+#: Must equal em_finetune.yaml ``prompt.circle_diameter_scale``; docs/publication_notes.md names 0.95 as the zero point
+#: of the circle trust profile.
+DEFAULT_CIRCLE_DIAMETER_SCALE = 0.95
+
+#: Side in pixels of the image SAM2 receives (model contract: 1024 px input, 64x64 embedding).
+SAM2_IMAGE_SIZE = 1024
+
+#: Midpoint of an 8-bit 0/255 mask: a pixel above it is foreground (mask PNG format).
+MASK_BINARY_THRESHOLD = 127
+
+#: Entries of a decoded-mask or prompt cache (operator setting; em_finetune.yaml ``prompt.cache_size`` must equal it).
+DEFAULT_CACHE_ENTRIES = 64
 
 KIND_POLYGON = "polygon"
 KIND_CIRCLE = "circle"
@@ -33,7 +45,7 @@ KIND_CIRCLE = "circle"
 SOURCE_ANNOTATED = "annotated"
 SOURCE_INSCRIBED = "inscribed"
 
-_MASK_THRESHOLD = 127
+_MASK_THRESHOLD = MASK_BINARY_THRESHOLD
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,7 +204,7 @@ class MaskCache:
 
     _entries: OrderedDict[Path, np.ndarray]
 
-    def __init__(self, max_entries: int = 64) -> None:
+    def __init__(self, max_entries: int = DEFAULT_CACHE_ENTRIES) -> None:
         self._entries = OrderedDict()
         self._max_entries = max(0, int(max_entries))
 

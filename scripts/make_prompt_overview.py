@@ -42,12 +42,14 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from annotation_crops.negatives import SAM2_IMAGE_SIZE  # noqa: E402
+
 DEFAULT_CHECKPOINT = "/storage4/Sam2Trainer/runs/sam2_em_v4_centred/best_model.pt"
 DEFAULT_LABEL = "illustrative: v4 epoch-0 weights, for format only, not a quality claim"
 
 PANEL_W = 590
 GAP = 6
-IMAGE_SIZE = 1024
+IMAGE_SIZE = SAM2_IMAGE_SIZE
 
 GREEN = (0, 200, 60)
 ORANGE = (255, 150, 0)

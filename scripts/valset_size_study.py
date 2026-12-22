@@ -41,6 +41,8 @@ METRICS = ("iou", "raw_iou", "core_recall", "core_recall_ok", "core_recall_p10",
 TOLERANCE = {
     # The trainer's early-stopping thresholds where they exist (goal_metrics: 0.002 merge rate / spill, 0.0005 core
     # recall); otherwise a difference too small to act on.
+    # PROVISIONAL (iou, raw_iou, core_recall_ok, core_recall_p10, frag): unmeasured; the run-to-run spread of one model on one set
+    # would settle them.
     "iou": 0.005,
     "raw_iou": 0.005,
     "core_recall": 0.0005,
@@ -206,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None, help="Output folder (default: the records' folder)")
     parser.add_argument("--fractions", default=",".join(f"{f:g}" for f in DEFAULT_FRACTIONS))
     parser.add_argument("--families", default=",".join(DEFAULT_FAMILIES))
-    parser.add_argument("--draws", type=int, default=200, help="Random subsets per fraction")
+    parser.add_argument("--draws", type=int, default=200,  # PROVISIONAL: settle with the variance of the error against the draw count
+                        help="Random subsets per fraction")
     parser.add_argument("--no-approved", action="store_true", help="Do not force Approved samples into every draw")
     parser.add_argument("--tolerance", action="append", default=[], metavar="METRIC=VALUE")
     args = parser.parse_args(argv)

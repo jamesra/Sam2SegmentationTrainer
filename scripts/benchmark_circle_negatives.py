@@ -14,7 +14,7 @@ import time
 
 import numpy as np
 
-from annotation_crops.negatives import rasterize_circle
+from annotation_crops.negatives import SAM2_IMAGE_SIZE, rasterize_circle
 from annotation_crops.prompt_encoding import (
     DEFAULT_CIRCLE_TRUST,
     SEED_LOGIT,
@@ -34,7 +34,7 @@ def _best_ms(function, repeat: int) -> float:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--tile", type=int, default=1024)
+    parser.add_argument("--tile", type=int, default=SAM2_IMAGE_SIZE)
     parser.add_argument("--repeat", type=int, default=50)
     parser.add_argument("--radii", default="20,60,150,400", help="True radii in pixels")
     args = parser.parse_args(argv)

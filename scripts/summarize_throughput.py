@@ -18,10 +18,12 @@ import statistics
 import sys
 from pathlib import Path
 
-BUSY_UTILIZATION = 50.0
+BUSY_UTILIZATION = 50.0  # PROVISIONAL: compare against the nvidia-smi runs in benchmarks/throughput
 """GPU utilization (%) from which a sample counts as part of the timed training steps (not data loading or start-up)."""
 
-THROTTLE_BITS = {
+SLOW_CLOCK_FRACTION = 0.95  # PROVISIONAL: a clock below this share of the top clock counts as slowed; compare with the throttle-reason samples
+
+THROTTLE_BITS = {  # NVML clocks-throttle-reason bit masks
     0x0000000000000001: "idle",
     0x0000000000000002: "applications clocks setting",
     0x0000000000000004: "SW power cap",
@@ -129,7 +131,7 @@ def summarize_smi(rows: list[dict[str, float | int | None]]) -> dict[str, object
         "clock_mean": statistics.fmean(clocks) if clocks else None,
         "clock_min": min(clocks) if clocks else None,
         "clock_max": top,
-        "slow_share": (sum(c < 0.95 * top for c in clocks) / len(clocks)) if clocks and top else None,
+        "slow_share": (sum(c < SLOW_CLOCK_FRACTION * top for c in clocks) / len(clocks)) if clocks and top else None,
         "temp_mean": statistics.fmean(values("temp")) if values("temp") else None,
         "temp_max": max(values("temp")) if values("temp") else None,
         "power_mean": statistics.fmean(values("power")) if values("power") else None,

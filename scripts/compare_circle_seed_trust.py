@@ -33,7 +33,7 @@ HIGHER_IS_BETTER = {
 ROWS = (("all", "goal"), ("with_neg", "with_neg"), ("no_neg", "no_neg"), ("gold", "gold"))
 """Row label and the ``ModeResult`` field holding its ``GoalSummary``."""
 
-TIE = 1e-4
+TIE = 1e-4  # PROVISIONAL: tie width on the compared metric; settle with the run-to-run spread of one model on one set
 """Differences smaller than this are not marked."""
 
 
