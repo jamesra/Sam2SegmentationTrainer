@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 from typing import Any, Mapping
 
+from annotation_crops.negatives import SAM2_IMAGE_SIZE
+
 SCHEMA_VERSION = 1
 CONTRACT_VERSION = 1
 MANIFEST_SUFFIX = ".model.json"
@@ -154,7 +156,7 @@ def build_manifest(
         "client_contract": {
             "contract_version": CONTRACT_VERSION,
             "mask_format": "png-l8-binary",
-            "window": 1024,
+            "window": SAM2_IMAGE_SIZE,
             "circle_diameter_scale": float(encoding.get("circle_diameter_scale", 1.0)),
             "mask_roles": list(MASK_ROLES),
             "background_mask": "neighbour-annotations-union",

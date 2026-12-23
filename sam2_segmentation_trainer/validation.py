@@ -41,6 +41,7 @@ from sam2_segmentation_trainer.data.dataset import (
 from sam2_segmentation_trainer.goal_metrics import (
     CORE_BAND_PX,
     CORE_RECALL_TARGET,
+    DEPTH_BINS,
     MERGE_MIN_PX,
     MIN_COMPONENT_PX,
     DepthBin,
@@ -844,8 +845,17 @@ def _goal_text(goal: GoalSummary) -> str:
     )
 
 
+def _depth_bin_text(low: float, high: float) -> str:
+    """The label of one :data:`DEPTH_BINS` range, so the bin edges are written once."""
+    if low <= 0:
+        return f"<{high:g} px"
+    if high == float("inf"):
+        return f">={low:g} px"
+    return f"{low:g}-{high:g} px"
+
+
 def _depth_text(bins: dict[str, DepthBin]) -> str:
-    names = {"lt20": "<20 px", "20_60": "20-60 px", "ge60": ">=60 px"}
+    names = {name: _depth_bin_text(low, high) for name, low, high in DEPTH_BINS}
     return ", ".join(
         f"{names.get(name, name)}: {b.mean_recall:.3f} (n={b.n}, {b.n - b.with_core} without a core)"
         for name, b in bins.items()

@@ -21,6 +21,7 @@ import random
 import sys
 from pathlib import Path
 
+from annotation_crops.negatives import SAM2_IMAGE_SIZE
 from sam2_segmentation_trainer.data.approved import APPROVED_FILE, parse_approved
 from sam2_segmentation_trainer.data.manifest import index_volumes, load_ignore_ids, take_model_sized
 from sam2_segmentation_trainer.data.splits import SplitLists, include_new_keys, load_split
@@ -260,14 +261,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--volumes", default=None, help="comma-separated (default: the split's volumes)")
     p.add_argument("--root", default=None, help="data root (default SAM2_DATA_ROOT)")
-    p.add_argument("--image-size", type=int, default=1024)
+    p.add_argument("--image-size", type=int, default=SAM2_IMAGE_SIZE)
     p.add_argument("--description", default="")
     p.set_defaults(func=cmd_sample)
 
     p = sub.add_parser("build", help="sort a gold set's candidates by their gallery review")
     p.add_argument("--name", required=True)
     p.add_argument("--root", default=None, help="data root (default: the one the set was sampled from)")
-    p.add_argument("--image-size", type=int, default=1024)
+    p.add_argument("--image-size", type=int, default=SAM2_IMAGE_SIZE)
     p.add_argument("--finalize", action="store_true", help="mark final: the set never changes again")
     p.add_argument("--allow-pending", action="store_true", help="finalize with unreviewed candidates left out")
     p.set_defaults(func=cmd_build)

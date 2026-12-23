@@ -13,7 +13,7 @@ from PIL import Image
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from annotation_crops.negatives import DEFAULT_CIRCLE_DIAMETER_SCALE
+from annotation_crops.negatives import DEFAULT_CIRCLE_DIAMETER_SCALE, SAM2_IMAGE_SIZE
 from sam2_segmentation_trainer.data.circle_seed_trust import DEFAULT_OVERSIZE_RANGE, oversize_factor_range
 from sam2_segmentation_trainer.data.dataset import (
     FAMILIES_ONLY_PROMPTS,
@@ -444,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{DEFAULT_OVERSIZE_RANGE[0]},{DEFAULT_OVERSIZE_RANGE[1]}); score it with --goal --set "
         "eval.val_prompts=[circle_mask,circle_annotator,circle_oversize]",
     )
-    parser.add_argument("--image-size", type=int, default=1024)
+    parser.add_argument("--image-size", type=int, default=SAM2_IMAGE_SIZE)
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--grid-every", type=int, default=10)
