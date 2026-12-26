@@ -33,6 +33,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 
+# How long a writer waits for another process's lock on annotation_crops.sqlite (the trainer, the scorer and the
+# gallery all write it). Protects the service: a writer fails after this instead of waiting forever.
+# James, 2026-12-26 (q002319): 30 s, one value for every writer of this database.
+SQLITE_BUSY_TIMEOUT_SECONDS = 30.0
+SQLITE_BUSY_TIMEOUT_MS = int(SQLITE_BUSY_TIMEOUT_SECONDS * 1000)
+
 TRAIN_FAMILY = "train"
 DEFAULT_FAMILY = "circle_annotator"
 

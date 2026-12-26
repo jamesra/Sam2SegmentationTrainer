@@ -281,9 +281,9 @@ class CardScorer:
         return list(examples)
 
     def write(self, volume: str, scores: Sequence[store.CardScore]) -> int:
-        connection = sqlite3.connect(str(self.catalog_path(volume)), timeout=30.0)
+        connection = sqlite3.connect(str(self.catalog_path(volume)), timeout=store.SQLITE_BUSY_TIMEOUT_SECONDS)
         try:
-            connection.execute("PRAGMA busy_timeout=30000")
+            connection.execute(f"PRAGMA busy_timeout={store.SQLITE_BUSY_TIMEOUT_MS}")
             store.ensure_card_scores_schema(connection)
             written = store.write_card_scores(connection, scores)
             connection.commit()
@@ -339,8 +339,8 @@ def serve(scorer: CardScorer, volumes: Sequence[str], *, poll_s: float, idle_unl
     paths = {v: scorer.catalog_path(v) for v in volumes}
     connections: dict[str, sqlite3.Connection] = {}
     for volume, path in paths.items():
-        connection = sqlite3.connect(str(path), timeout=30.0, isolation_level=None)
-        connection.execute("PRAGMA busy_timeout=30000")
+        connection = sqlite3.connect(str(path), timeout=store.SQLITE_BUSY_TIMEOUT_SECONDS, isolation_level=None)
+        connection.execute(f"PRAGMA busy_timeout={store.SQLITE_BUSY_TIMEOUT_MS}")
         store.ensure_card_scores_schema(connection)
         requeued = store.requeue_running(connection)
         if requeued:
@@ -453,9 +453,9 @@ def write_scores_by_volume(data_dir: Path, by_volume: dict[str, list[store.CardS
         if not path.is_file():
             continue
         try:
-            connection = sqlite3.connect(str(path), timeout=10.0)
+            connection = sqlite3.connect(str(path), timeout=store.SQLITE_BUSY_TIMEOUT_SECONDS)
             try:
-                connection.execute("PRAGMA busy_timeout=10000")
+                connection.execute(f"PRAGMA busy_timeout={store.SQLITE_BUSY_TIMEOUT_MS}")
                 store.ensure_card_scores_schema(connection)
                 written += store.write_card_scores(connection, scores)
                 connection.commit()

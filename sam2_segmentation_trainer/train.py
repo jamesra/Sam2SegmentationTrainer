@@ -61,6 +61,7 @@ from sam2_segmentation_trainer.data.tiles import (
     build_tile_context,
 )
 from sam2_segmentation_trainer.losses import containment_warmup_scale
+from annotation_crops.card_scores import SQLITE_BUSY_TIMEOUT_MS, SQLITE_BUSY_TIMEOUT_SECONDS
 from annotation_crops.negatives import DEFAULT_CIRCLE_DIAMETER_SCALE
 from annotation_crops.prompt_encoding import CORRECTION_LOGIT, EDGE_TAU_DEPTH_FRAC, EDGE_TAU_PX, SEED_LOGIT
 from sam2_segmentation_trainer.code_snapshot import write_code_snapshot
@@ -774,7 +775,7 @@ def build_validation_suite(
         core_recall_target=float(OmegaConf.select(cfg, "val.core_recall_target", default=CORE_RECALL_TARGET)),
         approved=approved,
         gold=gold,
-        epoch_subset=float(OmegaConf.select(cfg, "val.epoch_subset", default=0.25)),
+        epoch_subset=float(OmegaConf.select(cfg, "val.epoch_subset", default=VAL_EPOCH_SUBSET_DEFAULT)),
         batch_size=int(OmegaConf.select(cfg, "val.batch_size", default=4)),
         metric_threads=int(OmegaConf.select(cfg, "val.metric_threads", default=4)),
         circle_seed_taper=circle_seed_taper,
@@ -872,6 +873,9 @@ def _iterative_rounds(cfg: DictConfig, seed: int, epoch: int, step: int) -> int:
     ``iterative.batch_fraction`` of the batches take the iterative path. The draw is seeded from
     ``(seed, epoch, step)``, so a resumed epoch repeats it.
     """
+    # Share of batches that train with corrective clicks. Absent from the config it is 0.0 (the feature is off);
+    # em_finetune.yaml sets 0.2. PROVISIONAL: 0.2 has no ablation behind it (an ablation of validation IoU with the
+    # iterative path on and off would settle it).
     fraction = float(OmegaConf.select(cfg, "iterative.batch_fraction", default=0.0))
     if fraction <= 0.0:
         return 0
@@ -1043,6 +1047,10 @@ def _make_loader(
     )
 
 
+VAL_EPOCH_SUBSET_DEFAULT = 0.10
+"""Share of the validation set scored on a non-full epoch when the config sets no ``val.epoch_subset``. James, 2026-12-26
+(q002319): 0.10, the value in ``em_finetune.yaml``, which ``valset_size_study.py`` measured on 2026-10-20."""
+
 LOADER_TIMEOUT_SECONDS = 1800
 """Seconds the training loader waits for one batch before raising. A cold NAS read takes seconds, so half an hour
 means a worker is stuck, not slow."""
@@ -1186,10 +1194,10 @@ def record_location_scores(data_dir: Path, rows: list[dict]) -> None:
         path = annotation_crops_root(volume, data_dir) / "annotation_crops.sqlite"
         if not path.is_file():
             continue
-        connection = sqlite3.connect(str(path), timeout=5.0)
+        connection = sqlite3.connect(str(path), timeout=SQLITE_BUSY_TIMEOUT_SECONDS)
         try:
             connection.execute("PRAGMA journal_mode=WAL")
-            connection.execute("PRAGMA busy_timeout=5000")
+            connection.execute(f"PRAGMA busy_timeout={SQLITE_BUSY_TIMEOUT_MS}")
             _ensure_score_schema(connection)
             connection.executemany(
                 "INSERT OR REPLACE INTO location_scores "
@@ -1707,7 +1715,7 @@ def _run_training(cfg: DictConfig, progress: TrainingProgress) -> Path:
     print(
         f"early stopping: patience {patience}; noise floors "
         f"{', '.join(f'{name} {value:g}' for name, value in floors.items())}; "
-        f"validation subset {OmegaConf.select(cfg, 'val.epoch_subset', default=1.0)}"
+        f"validation subset {OmegaConf.select(cfg, 'val.epoch_subset', default=VAL_EPOCH_SUBSET_DEFAULT)}"
     )
     full_every = max(1, int(OmegaConf.select(cfg, "val.full_every_n_epochs", default=3)))
     save_every = max(1, int(cfg.training.get("save_every_n_steps", 200)))

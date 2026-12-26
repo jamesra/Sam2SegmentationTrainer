@@ -350,6 +350,10 @@ class SectionField:
     valid: np.ndarray
 
     @classmethod
+    # pitch: spacing in nm of the lattice a section's correction field is sampled on; kernel: radius in nm over which each
+    # lattice point's measured shift is averaged. The defaults apply when a field file does not store them. The 2000 nm and
+    # 8000 nm below apply only when a stored value is zero or negative (an invalid field). Source: the nornir correction
+    # lattice writer; PROVISIONAL: the 2000 nm fallback differs from the 4000 nm default.
     def load(cls, path: Path, pitch_default: float = 4000.0, kernel_default: float = 8000.0) -> "SectionField | None":
         try:
             with np.load(path) as data:

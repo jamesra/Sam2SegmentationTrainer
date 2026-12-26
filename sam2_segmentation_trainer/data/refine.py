@@ -288,6 +288,9 @@ def near_correct_mask(
     mask: np.ndarray,
     rng: np.random.Generator,
     *,
+    # wobble_px: how far the whole outline wanders, in px (a good human trace is off by 5-12 px). excursion_px: how far a
+    # single bulge or dent sticks out of or into the outline, in px. Both are PROVISIONAL: settle them by measuring real
+    # annotator traces against the truth.
     wobble_px: tuple[float, float] = (5.0, 12.0),
     excursion_px: tuple[float, float] = (15.0, 30.0),
     max_excursions: int = 3,
@@ -342,6 +345,7 @@ def correction_mask(
     polygon_tolerance: float = 0.04,
     max_shift_px: int = 30,
     wobble_px: tuple[float, float] = (10.0, 20.0),
+    # A correction prompt may bulge further than a near-correct one (50 px against 30 px). PROVISIONAL: same measurement.
     excursion_px: tuple[float, float] = (15.0, 50.0),
     merge_reach_px: float = 20.0,
 ) -> tuple[np.ndarray, int | None]:
@@ -373,6 +377,8 @@ def correction_mask(
         out = _scale_about(mask, (float(ys.mean()), float(xs.mean())), factor)
     elif kind == "wobble":
         mean = min(float(rng.uniform(*wobble_px)), 0.5 * float(_depth(mask).max()))
+        # wavelength: the distance in px between waves of the wobble. A correction prompt waves slower (80 px floor) than
+        # a near-correct one (60 px floor). PROVISIONAL: no measurement behind the two floors.
         out = _warp(mask, rng, wavelength=max(80.0, 6.0 * mean), amplitude=mean, mean_boundary=True)
         out = local_excursions(out, rng, int(rng.integers(1, 4)), excursion_px)
         out = drop_fragments(clip_to_band(out, mask, float(excursion_px[1])))
