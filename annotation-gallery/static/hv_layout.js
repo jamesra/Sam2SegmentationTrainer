@@ -30,6 +30,7 @@
 })(typeof self !== "undefined" ? self : this, function (ProcessLayout) {
   "use strict";
 
+  // Chosen by eye: the wind heights (card rows per band) the layout tries, smallest first.
   const WIND_HEIGHTS = [4, 6, 8, 12, 16, 24, Infinity];
 
   const byId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -294,6 +295,7 @@
    */
   function layoutHv(input) {
     const maxColumns = Math.max(1, Number(input.maxColumns) || 1);
+    // Chosen by eye: the default screen shape is 16:9 (width over height) when the caller gives none.
     const aspect = Number(input.aspect) > 0 ? Number(input.aspect) : 16 / 9;
     const analysis = ProcessLayout.analyseLinks(input);
     let best = null;

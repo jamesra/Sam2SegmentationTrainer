@@ -28,6 +28,7 @@ from pathlib import Path
 
 import crops_path  # noqa: F401
 from annotation_crops.maskname import MaskName
+from annotation_crops.sizing import worker_count
 from crops_path import crops_dir_for
 from PIL import Image
 
@@ -36,7 +37,7 @@ JPEG_QUALITY = 90  # chosen by eye for display thumbnails; they never reach trai
 IMAGE_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
 _CROP_SUFFIXES = (".png", ".jpg", ".jpeg")
 # Few enough that the HTTP threads (catalog, on-demand thumbnails) keep a share of the CPU while a backfill runs.
-_ENCODE_WORKERS = 4
+_ENCODE_WORKERS = worker_count("gallery thumbnail encode", 4)  # size from the host, cap = the value used before; see annotation_crops/sizing.py
 _WATCH_INTERVAL_S = 5.0  # operator choice: how soon a changed crop gets new thumbnails versus the cost of a folder scan
 _WATCH_FOLDERS = ("images", "masks", "ignored")
 # Rewritten by Update All; a card layer depends on its tile's circles, so a change starts a pass.

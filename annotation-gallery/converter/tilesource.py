@@ -29,6 +29,7 @@ from xml.etree import ElementTree
 import numpy as np
 from PIL import Image
 
+from annotation_crops.sizing import cache_entries, worker_count
 from prompt_encoders.crush_display import CrushInfo, apply_display, display_lut
 from user_agent import USER_AGENT
 
@@ -173,7 +174,7 @@ def parse_viking_xml(text: str, *, source: str, host: Optional[str] = None) -> V
 
 
 RETRIES = 4
-PREFETCH_WORKERS = 8
+PREFETCH_WORKERS = worker_count("gallery tile prefetch", 8)  # size from the host, cap = the value used before; see annotation_crops/sizing.py
 
 
 def default_http_get(url: str, headers: Optional[Mapping[str, str]] = None) -> Tuple[int, Mapping[str, str], bytes]:
@@ -221,7 +222,14 @@ def load_volume(source: str, *, host: Optional[str] = None, http_get: HttpGet = 
 class TileCache:
     """Raw tile bytes on disk, revalidated with ETag / Last-Modified, plus a small in-memory decoded cache."""
 
-    def __init__(self, folder: Optional[Path], http_get: HttpGet = default_http_get, memory_tiles: int = 256) -> None:
+    # memory_tiles counts decoded 8-bit arrays (PROTOCOL_TILE squared bytes each), not encoded PNGs. Size from the host,
+    # cap = the value used before; see annotation_crops/sizing.py
+    def __init__(
+        self,
+        folder: Optional[Path],
+        http_get: HttpGet = default_http_get,
+        memory_tiles: int = cache_entries("gallery tile cache", 256, PROTOCOL_TILE * PROTOCOL_TILE),
+    ) -> None:
         self._folder = folder
         self._get = http_get
         self._memory: "OrderedDict[str, np.ndarray]" = OrderedDict()

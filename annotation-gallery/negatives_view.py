@@ -19,6 +19,7 @@ import crops_path  # noqa: F401
 import numpy as np
 from PIL import Image, PngImagePlugin
 
+from annotation_crops.sizing import cache_entries
 from annotation_crops.negatives import (
     circle_file_path,
     collect_negative_regions,
@@ -39,7 +40,8 @@ CACHE_DIR = "cache"
 """Folder under ``AnnotationCrops`` for cached bitmasks. It is not served as a raw file."""
 
 
-_CIRCLE_VOLUMES_KEPT = 4
+# size from the host, cap = the value used before; see annotation_crops/sizing.py
+_CIRCLE_VOLUMES_KEPT = cache_entries("gallery circle-volume cache", 4, 91 * 1024**2)
 """Parsed circle files kept in memory, one per volume: 57 MB for RC1's 37 MB file, 91 MB for RPC1's 59 MB one."""
 
 _circle_cache: dict[str, tuple[tuple[int, int], dict]] = {}

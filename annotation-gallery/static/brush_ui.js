@@ -14,6 +14,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  // Chosen by eye: how many brush strokes Undo can step back through.
   const MAX_UNDO = 30;
 
   const BrushCore = {
@@ -119,6 +120,7 @@
       const saveButton = document.getElementById("brush-save");
       const state = { active: false, mask: null, original: null, width: 0, height: 0, history: BrushCore.history(), stroke: null, cursor: null };
 
+      // Chosen by eye: the default brush size is 6 px (diameter, in mask pixels) when the size box is missing.
       const radius = () => Math.max(1, Number(sizeInput ? sizeInput.value : 6) / 2);
       const erasing = (event) => Boolean(eraserInput && eraserInput.checked) || Boolean(event && event.shiftKey);
 
@@ -148,6 +150,7 @@
         if (state.cursor) {
           context.beginPath();
           context.arc(state.cursor[0], state.cursor[1], radius(), 0, Math.PI * 2);
+          // Chosen by eye: a white brush cursor outline, 1 px or 1/600 of the mask width, whichever is larger.
           context.strokeStyle = "#ffffff";
           context.lineWidth = Math.max(1, state.width / 600);
           context.stroke();

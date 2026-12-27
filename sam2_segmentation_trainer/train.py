@@ -63,6 +63,7 @@ from sam2_segmentation_trainer.data.tiles import (
 from sam2_segmentation_trainer.losses import containment_warmup_scale
 from annotation_crops.card_scores import SQLITE_BUSY_TIMEOUT_MS, SQLITE_BUSY_TIMEOUT_SECONDS
 from annotation_crops.negatives import DEFAULT_CIRCLE_DIAMETER_SCALE
+from annotation_crops.sizing import worker_count
 from annotation_crops.prompt_encoding import CORRECTION_LOGIT, EDGE_TAU_DEPTH_FRAC, EDGE_TAU_PX, SEED_LOGIT
 from sam2_segmentation_trainer.code_snapshot import write_code_snapshot
 from sam2_segmentation_trainer.data_record import build_data_record, write_data_record
@@ -777,7 +778,8 @@ def build_validation_suite(
         gold=gold,
         epoch_subset=float(OmegaConf.select(cfg, "val.epoch_subset", default=VAL_EPOCH_SUBSET_DEFAULT)),
         batch_size=int(OmegaConf.select(cfg, "val.batch_size", default=4)),
-        metric_threads=int(OmegaConf.select(cfg, "val.metric_threads", default=4)),
+        # default: size from the host, cap = the value used before; see annotation_crops/sizing.py
+        metric_threads=int(OmegaConf.select(cfg, "val.metric_threads", default=worker_count("validation metric threads", 4))),
         circle_seed_taper=circle_seed_taper,
         circle_oversize_range=circle_oversize_range,
     )

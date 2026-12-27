@@ -54,6 +54,8 @@
       deps.maskCanvas.style.visibility = edited ? "hidden" : "";
       if (state.polygon) {
         const hue = deps.getHue();
+        // Chosen by eye: outline width is 1.5 px or 1/400 of the canvas width, whichever is larger; the fill
+        // colour is the hue plus alpha 0x59 (about 35% opaque).
         const lineWidth = Math.max(1.5, canvas.width / 400);
         context.save();
         context.beginPath();
@@ -72,6 +74,7 @@
       if (state.stroke && state.stroke.length > 1) {
         context.beginPath();
         state.stroke.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+        // Chosen by eye: the in-progress pen stroke is white, 1.5 px or 1/500 of the canvas width, dashed 6 on 4 off.
         context.strokeStyle = "#ffffff";
         context.lineWidth = Math.max(1.5, canvas.width / 500);
         context.setLineDash([6, 4]);

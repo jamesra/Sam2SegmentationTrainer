@@ -45,6 +45,7 @@
    */
   function layoutProcesses(input) {
     const maxColumns = Math.max(1, Number(input.maxColumns) || 1);
+    // Chosen by eye: the default screen shape is 16:9 (width over height) when the caller gives none.
     const aspect = Number(input.aspect) > 0 ? Number(input.aspect) : 16 / 9;
     const snakeHeight = Math.max(1, Math.floor(Number(input.snakeHeight)) || SNAKE_HEIGHT);
     const { cardById, trees, strings, leftovers } = analyseLinks(input);
@@ -322,6 +323,8 @@
     return { cardById, trees, strings, leftovers };
   }
 
+  // Layout heuristics chosen by eye: SNAKE_HEIGHT (default snake height in card rows) and MIN_SNAKE (shortest process
+  // that snakes).
   const SNAKE_HEIGHT = 5;
   // A process this short or shorter never snakes: one layer and a turn would gain nothing.
   const MIN_SNAKE = 6;
@@ -396,6 +399,8 @@
     return at;
   }
 
+  // Layout heuristics chosen by eye: ISLAND_MAX (largest island that may be moved) and MIN_FOLD_RUN (shortest run of
+  // lone rows that is folded).
   // An island this size or smaller may be moved (more would move a large part of the structure away from its branch).
   const ISLAND_MAX = 40;
   // A run of lone rows shorter than this is not folded.

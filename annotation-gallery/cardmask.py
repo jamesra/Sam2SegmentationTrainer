@@ -24,6 +24,7 @@ from pathlib import Path
 
 import crops_path  # noqa: F401
 import numpy as np
+from annotation_crops.sizing import worker_count
 from PIL import Image, PngImagePlugin
 
 from negatives_view import (
@@ -38,9 +39,14 @@ from thumbs import THUMB_SIZES
 
 CARD_MASK_DIR = ("overlays", "cardmask")
 _MASK_THRESHOLD = crops_path.MASK_ON_THRESHOLD
-_build_slots = threading.BoundedSemaphore(int(os.environ.get("GALLERY_CARDMASK_BUILDS", "4") or 4))
+# Env var wins when set; otherwise size from the host, cap = the value used before; see annotation_crops/sizing.py
+_build_slots = threading.BoundedSemaphore(
+    int(os.environ.get("GALLERY_CARDMASK_BUILDS") or worker_count("gallery card-mask builds", 4))
+)
 # Background builders; each takes one of the build slots, so cards being viewed keep the rest. 0 turns it off.
-BACKFILL_WORKERS = int(os.environ.get("GALLERY_CARDMASK_BACKFILL_WORKERS", "2") or 0)
+# Env var wins when set (empty or 0 = off); unset: size from the host, cap = the value used before; see annotation_crops/sizing.py
+_backfill_env = os.environ.get("GALLERY_CARDMASK_BACKFILL_WORKERS")
+BACKFILL_WORKERS = int(_backfill_env or 0) if _backfill_env is not None else worker_count("gallery card-mask backfill", 2)
 
 
 def card_mask_path(crops: Path, size: int, image_key: str, location_id: int) -> Path:

@@ -111,7 +111,9 @@
     viewerCues: document.getElementById("viewer-cues"),
   };
 
+  // Chosen by eye: the gap in px between neighbouring cards in the grid.
   const GRID_GAP = 4;
+  // Chosen by eye: each tone is [hue, saturation %, lightness %].
   // Dark, low-saturation tones. Same location shares one; neighbors take another.
   const LINK_TONES = [
     [215, 18, 11],
@@ -249,6 +251,7 @@
     parts: null,
     layoutWidth: 0,
     layoutHeight: 0,
+    // Chosen by eye: the default overlay hue and its visibility (percent opacity of the mask overlay).
     hue: "#3478cb",
     visibility: 30,
     // { count, base, overlap } for the open location: `base` is the tile with the negatives tinted, `overlap`
@@ -583,6 +586,7 @@
     const maximum = Math.max(red, green, blue);
     const minimum = Math.min(red, green, blue);
     const chroma = maximum - minimum;
+    // Not by eye: 0.3, 0.59, 0.11 are the approximate BT.601 luma weights (red, green, blue).
     const luma = 0.3 * red + 0.59 * green + 0.11 * blue;
     let hue = 0;
     if (chroma > 0) {
@@ -727,6 +731,7 @@
       const red = pixels[index] / 255;
       const green = pixels[index + 1] / 255;
       const blue = pixels[index + 2] / 255;
+      // Not by eye: approximate BT.601 luma weights, as in rgbToHcl.
       const luma = 0.3 * red + 0.59 * green + 0.11 * blue;
       const limited = Math.min(chroma, maxChromaAtLuma(hextant, slopeCoeff, luma));
       const tinted = hclToRgb(hextant, slopeCoeff, limited, luma);
@@ -866,6 +871,7 @@
 
   function scheduleReprioritize() {
     window.clearTimeout(reprioritizeTimer);
+    // Chosen by eye: wait 60 ms after the last scroll or change before reprioritizing image loads.
     reprioritizeTimer = window.setTimeout(reprioritize, 60);
   }
 
@@ -905,6 +911,7 @@
     const { hextant, slopeCoeff } = hueHextant(hue);
     const alpha = Math.min(1, Math.max(0, visibility / 100));
     return (red, green, blue, out) => {
+      // Not by eye: approximate BT.601 luma weights, as in rgbToHcl.
       const luma = 0.3 * red + 0.59 * green + 0.11 * blue;
       const limited = Math.min(chroma, maxChromaAtLuma(hextant, slopeCoeff, luma));
       const tinted = hclToRgb(hextant, slopeCoeff, limited, luma);
@@ -1917,6 +1924,7 @@
   const CARD_SCORE_KEYS = ["cardIou", "cardCore", "cardSpill", "cardMismatch", "cardModel", "cardScoredAt", "cardOld",
     "cardKind", "cardEpoch"];
   const TRAIN_SCORE_NOTE = "Measured while training (augmented image, random prompt, weights mid-epoch): a rough guide, not comparable with validation scores.";
+  // Chosen by eye: how often a pending re-score is polled, and how long the page waits before it stops watching.
   const RESCORE_POLL_MS = 2000;
   const RESCORE_GIVE_UP_MS = 5 * 60 * 1000;
   // location id -> { state: "pending" | "running" | "failed", error, since (ms) }
@@ -2046,6 +2054,7 @@
   function trendSvg(history) {
     const width = 260;
     const height = 120;
+    // Chosen by eye: the trend chart's plot padding in px (left, right, top, bottom).
     const pad = { l: 28, r: 8, t: 8, b: 20 };
     const kinds = [
       { name: "validation", points: trendPoints(history.validation || []), dash: "", hollow: false },
@@ -2618,6 +2627,7 @@
     }
     packMemo.repackFrom = null;
     const laid = packMemo.packed;
+    // Chosen by eye: a card row is the card plus 20px (its caption strip) unless a measured rowStride is known.
     const baseHeight = rowStride || (cardPx + 20);
     const rowOffsets = [0];
     for (let index = 0; index < laid.totalRows; index += 1) {
@@ -2678,6 +2688,7 @@
     }
     for (const pipe of packed.pipes) {
       const tone = tones.get(pipe.group);
+      // Chosen by eye: 216 is the default link hue (a blue), the same as the card default in app.css.
       pipe.linkH = tone ? tone.linkH : 216;
       pipe.grey = !tone;
     }
@@ -2709,6 +2720,7 @@
   // The screen's shape in grid cells (columns over rows), which the layouts' snakes and boxes aim for.
   function screenAspectCells() {
     const cardPx = cardPixelSize();
+    // Chosen by eye: 32 is the grid's two 16px side margins; cardPx + 20 is a card row (card plus caption strip).
     const across = Math.max(1, els.scroller.clientWidth - 32) / (cardPx + GRID_GAP);
     const down = scrollerHeightSansBar() / (rowStride || (cardPx + 20));
     return across / down;
@@ -2717,6 +2729,7 @@
   // The scroller's height less room for a horizontal scrollbar, whether or not one shows: the layouts read the screen's
   // shape from it, and a layout that adds or removes the scrollbar must not change the shape it was made for.
   function scrollerHeightSansBar() {
+    // Chosen by eye: 24px of vertical padding and 20px for a horizontal scrollbar.
     return Math.max(1, els.scroller.offsetHeight - 24 - 20);
   }
 
@@ -2843,6 +2856,7 @@
     const wide = layoutActive() && columns > viewColumnCount();
     els.grid.style.right = wide ? "auto" : "";
     els.grid.style.width = wide ? `${fullWidth}px` : "";
+    // Chosen by eye: 32 is the grid's two 16px side margins.
     els.spacer.style.width = wide ? `${fullWidth + 32}px` : "";
     els.grid.style.gridAutoRows = `${Math.max(1, baseHeight - GRID_GAP)}px`;
     els.spacer.style.height = `${rowOffsets[rowOffsets.length - 1] || baseHeight}px`;
@@ -2916,6 +2930,7 @@
   // has no square. A 1px red box is the part of the grid on screen. The map takes the layout's shape and stays inside
   // the scroller (8px margins); a layout too large for that is drawn with smaller squares. A click or drag on the map
   // centres the view there.
+  // Chosen by eye: the mini-map's square pitch and margin in px, and its state colours (hex RGB).
   const MINIMAP_PITCH = 9;
   const MINIMAP_MARGIN = 8;
   const MINIMAP_COLOURS = { unknown: "#4ade80", approved: "#7dd3fc", rejected: "#f87171" };
@@ -2975,6 +2990,7 @@
     const scroller = els.scroller;
     return {
       colPitch: cardPx + GRID_GAP,
+      // Chosen by eye: a card row is the card plus a 20px caption strip; the grid's left margin is 16px.
       rowPitch: rowStride || (cardPx + 20),
       viewW: scroller.clientWidth || 1,
       viewH: scroller.clientHeight || 1,
@@ -3063,6 +3079,7 @@
 
   function scheduleRender() {
     window.clearTimeout(renderTimer);
+    // Chosen by eye: wait 120 ms after the last change before redrawing the mini-map.
     renderTimer = window.setTimeout(render, 120);
   }
 
@@ -3399,6 +3416,8 @@
   }
 
   function layoutViewerFrame(pixelW, pixelH) {
+    // Chosen by eye: fallback button widths (56px) used before the buttons are laid out; 96 + 32 px is the room kept
+    // beside the frame for gaps and margins.
     const closeWidth = els.viewerClose.offsetWidth || 56;
     const approveWidth = document.getElementById("viewer-approve").offsetWidth || 56;
     const rejectWidth = document.getElementById("viewer-reject").offsetWidth || 56;
@@ -3469,6 +3488,8 @@
       return;
     }
     panel.innerHTML = infoHtml(row);
+    // Chosen by eye: fallback button widths (112px approve and reject, 56px close) before layout; 96px of gaps and
+    // margins; the info panel hides when less than 220px would remain for it.
     const approveWidth = document.getElementById("viewer-approve").offsetWidth || 112;
     const rejectWidth = document.getElementById("viewer-reject").offsetWidth || 112;
     const closeWidth = els.viewerClose.offsetWidth || 56;
@@ -3485,6 +3506,7 @@
     void button.offsetWidth;
     button.classList.add("flash");
     return new Promise((resolve) => {
+      // Chosen by eye: the button's flash lasts 250 ms.
       window.setTimeout(() => {
         button.classList.remove("flash");
         resolve();
@@ -4084,6 +4106,7 @@
     frame.hidden = true;
     frame.src = link.href;
     document.body.appendChild(frame);
+    // Chosen by eye: the hidden download frame is removed after 1.5 s, once the download has started.
     window.setTimeout(() => frame.remove(), 1500);
   });
   document.getElementById("viewer-refresh").addEventListener("click", () => {
@@ -4352,6 +4375,7 @@
     bar.textContent = text;
     bar.className = `locate-status ${kind || ""}`.trim();
     if (text && kind !== "busy" && kind !== "error") {
+      // Chosen by eye: a finished locate status message stays for 5 s.
       locateCheck.hideTimer = window.setTimeout(() => showLocateStatus(""), 5000);
     }
   }
@@ -4368,6 +4392,7 @@
       }
       return;
     }
+    // Chosen by eye: wait 600 ms for the visible cards to settle before checking missing locations.
     locateCheck.timer = window.setTimeout(() => checkMissingLocations(missing), 600);
   }
 
@@ -4445,6 +4470,7 @@
 
   function scheduleTagLookup() {
     window.clearTimeout(tagTimer);
+    // Chosen by eye: tag lookup waits 300 ms after the last keystroke.
     tagTimer = window.setTimeout(() => {
       lookupTags().catch((error) => {
         state.filterNote = error.message.startsWith("tag") ? error.message : `tag lookup failed: ${error.message}`;
@@ -4907,6 +4933,7 @@
           await openViewerFromRow(row);
         }
       }
+      // Chosen by eye: the "done" mark on a refreshed card shows for 2.5 s.
       window.setTimeout(() => {
         if (refreshMarks.get(id) === "done") {
           setRefreshMark(id, "");
@@ -5099,6 +5126,7 @@
         updateUi.shownAt = Date.now();
         await loadCatalog(false, true).catch(() => {});
       }
+      // Chosen by eye: the update status is polled every 1 s here and every 0.5 s in the other pollUpdate calls.
       updateUi.timer = window.setTimeout(pollUpdate, 1000);
       return;
     }
@@ -5299,6 +5327,7 @@
     const schedulePreview = () => {
       window.clearTimeout(previewTimer);
       buildUi.start.disabled = true;
+      // Chosen by eye: the build preview request waits 450 ms after the last keystroke.
       previewTimer = window.setTimeout(async () => {
         const serial = (previewSerial += 1);
         const structureId = Number(buildUi.structure.value);
