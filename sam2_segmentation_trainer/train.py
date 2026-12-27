@@ -867,16 +867,20 @@ def _log_adjacent_rule(writer: SummaryWriter, epoch: int, rule: Counter[str], va
         writer.add_scalar("train/adjacent_poly/share", share, epoch)
 
 
+ITERATIVE_BATCH_FRACTION_DEFAULT = 0.2
+"""Share of batches that train with corrective clicks when the config sets no ``iterative.batch_fraction``."""
+
+
 def _iterative_rounds(cfg: DictConfig, seed: int, epoch: int, step: int) -> int:
     """Corrective-click rounds for this batch: 0 for an ordinary step, else a draw from ``iterative.rounds_min..max``.
 
     ``iterative.batch_fraction`` of the batches take the iterative path. The draw is seeded from
     ``(seed, epoch, step)``, so a resumed epoch repeats it.
     """
-    # Share of batches that train with corrective clicks. Absent from the config it is 0.0 (the feature is off);
-    # em_finetune.yaml sets 0.2. PROVISIONAL: 0.2 has no ablation behind it (an ablation of validation IoU with the
-    # iterative path on and off would settle it).
-    fraction = float(OmegaConf.select(cfg, "iterative.batch_fraction", default=0.0))
+    # Share of batches that train with corrective clicks (the model predicts, a click is placed where it is wrong, it
+    # predicts again, as in SAM 2). Equal to em_finetune.yaml iterative.batch_fraction (James, 2026-12-27, q002387);
+    # 0 turns the path off. PROVISIONAL: an ablation of validation IoU with the iterative path on and off would settle it.
+    fraction = float(OmegaConf.select(cfg, "iterative.batch_fraction", default=ITERATIVE_BATCH_FRACTION_DEFAULT))
     if fraction <= 0.0:
         return 0
     low = max(1, int(OmegaConf.select(cfg, "iterative.rounds_min", default=2)))

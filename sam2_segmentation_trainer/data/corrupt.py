@@ -81,10 +81,10 @@ def corrupt_mask(
     mask: np.ndarray,
     rng: np.random.Generator,
     *,
-    # Farthest, in pixels, that the "shift" corruption moves a mask sideways, to imitate a trace that sits off its cell.
-    # Training prompts use 30 (em_finetune.yaml prompt.corrupt_max_shift_px); this default is 12. PROVISIONAL: which is
-    # right needs the measured offset of real annotator traces.
-    max_shift_px: int = 12,
+    # Farthest, in pixels, that the "shift" corruption grows or shrinks a mask, to imitate a trace that is off its cell.
+    # Equal to the training prompts' prompt.corrupt_max_shift_px in em_finetune.yaml (James, 2026-12-27, q002387).
+    # PROVISIONAL: the measured offset of real annotator traces would settle the value.
+    max_shift_px: int = 30,
     stroke_keep_min: float = 0.4,
     stroke_keep_max: float = 0.9,
     polygon_tolerance: float = 0.04,
