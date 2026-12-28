@@ -12,13 +12,15 @@ check that it is still true, because rules and docs go stale while a run moves o
 
 ```powershell
 docker ps -a --format '{{.Names}}\t{{.Status}}' | Select-String 'sam2|segmentation|correction'
-Get-Content D:\Docker\mounted-configs\sam2-trainer\<run>\train.log -Tail 5
-Select-String -Path D:\Docker\mounted-configs\sam2-trainer\<run>\train.log -Pattern 'saved best_model|early stopping at'
+Get-Content <outputs folder>\<run>\train.log -Tail 5
+Select-String -Path <outputs folder>\<run>\train.log -Pattern 'saved best_model|early stopping at'
 ```
+(Container names, the outputs folder and other host paths: the workstation environment map,
+`connectomes-environments/workstation.md`, section "Sam2Trainer"; "the map" below.)
 
 - `saved best_model.pt` marks the best epoch.
 - `early stopping at epoch N` or `Training complete` means the run has finished.
-- `/outputs` in the container is `D:\Docker\mounted-configs\sam2-trainer` on the host (`-sem` for SEM).
+- `/outputs` in the container is the host's outputs folder (the map; a `-sem` variant for SEM).
 - Runs and checkpoints are at `/storage4/Sam2Trainer/runs/<run>`.
 - Every launch, a resume included, writes `<run>/code/<UTC time>/` (`code_snapshot.py`): `base` SHA, `patch`,
   `untracked.tgz`, `config.yaml`, `launch.json`. Runs before 2026-11-20 have none; v5's start snapshot is
@@ -30,10 +32,10 @@ Update `docs/status.md` when what you find has changed, and give the date.
 
 | What | Where |
 |---|---|
-| Trainer container | `sam2-trainer-cursor-dev-1`. Start it with `docker\run-cursor-dev.ps1 -Modality TEM\|SEM` (README). |
-| Galleries | `sam2-trainer-annotation-gallery-{tem,sem}-1` behind `gallery-router` |
-| Segmentation server | `viking-segmentation-latest-1` (code in `SegmentationServer/` here). It shares the GPU with training. |
-| Correction service | `viking-section-correction-service-1`. Its sets are mounted at `/corrections`. |
+| Trainer container | Start it with `docker\run-cursor-dev.ps1 -Modality TEM\|SEM` (README); the map names it. |
+| Galleries | One per modality, behind the gallery router (the map names them) |
+| Segmentation server | One container per model (code in `SegmentationServer/` here). It shares the GPU with training. |
+| Correction service | Its published sets are mounted at `/corrections` in the trainer. |
 | Training data | Local mirror at `/data-local/<set>`; the NAS is at `/storage4`. Sync scripts: `scripts/WSL`, `scripts/NAS`. |
 | Config | `sam2_segmentation_trainer/config/em_finetune.yaml` (Hydra; override with `key=value`) |
 | Prompt encoding (shared with the server) | `prompt_encoders/v6.py`, `PROMPT_ENCODING_VERSION` |
@@ -82,9 +84,10 @@ The specs and the code are the source of truth. Session summaries are not.
 - Other sessions edit the same checkout. Stage by path, and never commit someone else's uncommitted changes.
   `git status` before committing.
 - A change that the server, the exporter or the Viking client reads also needs the `cross-repo-change` skill.
-- **A commit can be a deploy.** `docker/gallery-router/gallery.conf` is bind-mounted into the running router, so a
-  commit (or any Docker restart) loads it. Land such edits as part of an agreed rollout.
-- **New Docker networks** on the workstation get an explicit unused `10.x` subnet (`ipam`): Docker's own pick can fall
-  in 192.168.x, which overlaps the LAN's SQL Server address.
+- **A commit can be a deploy.** A file that is bind-mounted into a running container (for example
+  `docker/gallery-router/gallery.conf`) loads on the next commit or restart. Land such edits as part of an agreed
+  rollout.
+- **New Docker networks** get an explicit unused `10.x` subnet (`ipam`): Docker's own pick can fall in 192.168.x,
+  which can overlap a LAN address. The map lists the addresses to avoid.
 - **Tests:** trainer tests run in the `sam2-trainer:dev` image; gallery tests (`annotation-gallery/tests`) with the
   system `python`, not `.venv` (it lacks hypothesis); server tests as in `segmentation-server-ops`.

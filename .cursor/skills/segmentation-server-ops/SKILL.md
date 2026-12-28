@@ -1,6 +1,6 @@
 ---
 name: segmentation-server-ops
-description: Deploy, verify and test the Viking segmentation server on James's workstation (legacy local deploy from D:\Docker\Builds\SegmentationServer) - rebuild one model's container, wait for health, prove a real segment through the demo API, run the server's pytest suite in Docker, and know where each cache lives. Use when asked to deploy or redeploy a segmentation model locally, check that a server answers, change a model's cache settings, or run the server tests.
+description: Deploy, verify and test the Viking segmentation server on the workstation (local deploy; values in the workstation environment map) - rebuild one model's container, wait for health, prove a real segment through the demo API, run the server's pytest suite in Docker, and know where each cache lives. Use when asked to deploy or redeploy a segmentation model locally, check that a server answers, change a model's cache settings, or run the server tests.
 ---
 
 # Segmentation server: local deploy, verify, test
@@ -8,22 +8,23 @@ description: Deploy, verify and test the Viking segmentation server on James's w
 The server code is `SegmentationServer/` in this repo. Hosts other than the workstation (Build2) deploy through
 connectomes-deploy (`deploy/stacks.psd1`, stack `viking-segmentation`); this skill covers the workstation only.
 
-## Models and ports (workstation)
-- Config: `D:\Docker\Builds\SegmentationServer\models.json` (not in a repo; no commit). One row per model: `prefix`,
-  `model` (under `D:\Docker\Run\segmentation-server`), `port`, optional `embeddingCacheDir`/`embeddingCacheMaxBytes`.
-- Compose project `viking`; containers `viking-segmentation-<prefix>-1`.
-- TLS port / demo HTTP port: v3 40445/40545, sem-v1 40447/40547, latest 40449/40549. The demo port is published on
-  127.0.0.1 only (James, q001326), so the demo API is reachable from the workstation itself.
+## Models and ports
+*Universal skill; the values (paths, ports, container names, cache folders) are in the workstation environment map,
+`connectomes-environments/workstation.md`, section "Sam2Trainer", which this skill calls "the map".*
+- Models config: one row per model (`prefix`, `model`, `port`, optional embedding-cache settings); it is not in a repo,
+  so it is not committed. Containers are `viking-segmentation-<prefix>-1`.
+- Each model has a TLS port and a demo HTTP port published on the loopback address only, so the demo API is reachable
+  from the host itself. The map lists them.
 
 ## Redeploy one model
-Two scripts share the name: `D:\Docker\Builds\SegmentationServer\rebuild-and-start.ps1` (workstation, below) and
+Two scripts share the name: the host's local `rebuild-and-start.ps1` (the map gives its path; below) and
 `SegmentationServer\rebuild-and-start.ps1` in this repo (connectomes-deploy hosts, run by `stack.ps1 ... model`).
 Rehearse the repo one in a scratchpad layout: set `STACK_RUN_DIR`, `STACK_DATA_DIR`, `VIKING_DOMAIN` (plus
 `SEGMENTATION_UPSTREAM_HOST`, `TLS_MODE`, `SEGMENTATION_CERT_NAMES_DIR` as the case needs) and put the weights files
 under `<STACK_DATA_DIR>/models`.
 
 ```powershell
-& D:\Docker\Builds\SegmentationServer\rebuild-and-start.ps1 <prefix> -ServerRoot D:\src\git\Sam2Trainer -SkipProxy *> <scratchpad>\deploy_<prefix>.log
+& <local rebuild-and-start.ps1, per the map> <prefix> -ServerRoot <this repo's checkout> -SkipProxy *> <scratchpad>\deploy_<prefix>.log
 ```
 - About 20-50 s of downtime for that model only; the others keep running. If `compose up` fails with "port is already
   in use" (Docker Desktop is slow to release the old binding), the container is left `Created`: run
@@ -39,11 +40,10 @@ $r=Invoke-WebRequest -Method Post -Uri http://127.0.0.1:<demo>/api/images -Heade
 Invoke-WebRequest -Method Post -Uri "http://127.0.0.1:<demo>/api/images/$($r.Headers['X-Image-Id'])/segment" -Headers $h `
   -ContentType application/json -Body '{"points":[{"x":603,"y":564,"label":1}]}'
 ```
-Use `SegmentationServer\Example\images\RC1_111_D1_X72192-73216_Y63488-64512.png` with point (603, 564); expect 200
-and a segment score around 0.9.
+Use the example image and point the map names; expect 200 and the score the map lists for that model.
 
 ## Coordinate space and server-read tiles
-(James accepted this text on the review site, q002174, 2026-12-18. The field's comment is in
+(Accepted by James on the review site, q002174. The field's comment is in
 `gRPC_Protos/Common/geometry.proto`.)
 
 - `TileGrid.space` is MOSAIC or VOLUME. UNSPECIFIED is refused with INVALID_ARGUMENT. The server copies the field into
@@ -70,9 +70,9 @@ and a segment score around 0.9.
 ## Caches
 - Embedding disk store: off unless `SEGMENTATION_EMBEDDING_CACHE_MAX_BYTES` > 0; when off, old stamp folders are purged
   at startup. Uploaded tiles still go to `<SEGMENTATION_EMBEDDING_CACHE>/tiles` (8 GiB cap) - expected, not a leak.
-- Result store: `D:\Docker\cache\segmentation-results`, zlib-compressed, 16 GiB cap per volume.
-- Host folders default to `D:\Docker\cache\segmentation-<prefix>-*`. Keep caches on D:: the WSL disk
-  (`\\wsl.localhost\Ubuntu\...`) is all of F:, so a cache there competes with the training data for the same space.
+- Result store: zlib-compressed, 16 GiB cap per volume, shared by the models; its folder is in the map.
+- Host cache folders are per model (the map gives the root). Keep caches off the WSL data disk: it is a whole drive, so
+  a cache there competes with the training data for the same space.
 - The container runs as uid 1001; a cache folder you create by hand must be writable by it.
 - Recreating a container keeps its caches: compile (`segmentation-<prefix>-inductor`, inductor/triton/autotune)
   and tiles/embeddings (`segmentation-<prefix>-embeddings`) are per-model bind mounts under the cache root
@@ -85,7 +85,7 @@ and a segment score around 0.9.
 
 ## Server tests
 ```
-docker run --rm --gpus all -v D:/src/git/Sam2Trainer:/repo -w /repo/SegmentationServer/segmentation_server --entrypoint bash viking-segmentation-server:latest -c "pip install -q --break-system-packages pytest pytest-asyncio hypothesis cryptography; python3 -m pytest -q -p no:cacheprovider tests"
+docker run --rm --gpus all -v <this repo's checkout>:/repo -w /repo/SegmentationServer/segmentation_server --entrypoint bash <server image, per the map> -c "pip install -q --break-system-packages pytest pytest-asyncio hypothesis cryptography; python3 -m pytest -q -p no:cacheprovider tests"
 ```
 Run it from PowerShell, or from Git Bash with `MSYS_NO_PATHCONV=1`; anything with nested quotes goes in a scratchpad
 `.sh` mounted at `/s`. Without pytest-asyncio the async tests fail; without `--gpus all` more tests skip.
