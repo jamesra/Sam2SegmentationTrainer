@@ -11,8 +11,9 @@ truth; this file links to them instead of copying them, so edits in `.cursor/` a
 User-level rules are imported from `~/.claude/CLAUDE.md` (which links `~/.cursor/rules`).
 
 **Where things run and who depends on them** (dev box containers, the public path, build2, which copy of the training
-sets and approvals is authoritative): `docs/where-things-run.md`. Read it before restarting, recreating or moving a
-container.
+sets and approvals is authoritative): the roles are in `docs/where-things-run.md`; the values are in the workstation
+environment map (`connectomes-environments/workstation.md`, private repo). Read both before restarting, recreating or
+moving a container.
 
 ## Path-scoped rules (loaded automatically from `.claude/rules/`)
 
