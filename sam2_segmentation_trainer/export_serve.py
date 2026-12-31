@@ -66,9 +66,9 @@ def run_encoding_settings(run_dir: Path | None) -> dict[str, Any] | None:
         return None
     try:
         cfg = OmegaConf.load(path)
-    except Exception as exc:  # unreadable yaml: treat as missing, the caller warns
-        print(f"WARNING: could not read {path}: {exc}")
-        return None
+    except Exception as exc:
+        # The run's prompt constants are in this file. Library defaults could differ from what the run trained on.
+        raise RuntimeError(f"cannot read {path}, so the run's prompt encoding is unknown; no export written: {exc}") from exc
     return settings_from_cfg(cfg)
 
 

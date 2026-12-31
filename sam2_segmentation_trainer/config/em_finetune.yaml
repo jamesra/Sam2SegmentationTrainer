@@ -275,7 +275,8 @@ data:
   # would silently shift to the other types). false: warn only.
   require_circle_file: true
   # Fully masked tiles: where the target covers at least full_tile_threshold of the tile (null disables), training
-  # keeps a deterministic full_tile_keep_fraction of them and gives them only point or circle-mask prompts.
+  # keeps a deterministic full_tile_keep_fraction of them in each epoch (a different share each epoch, so all are
+  # trained on over 1/fraction epochs) and gives them only point or circle-mask prompts.
   # Validation scores them apart (val/iou_fulltile) and leaves them out of val/iou.
   full_tile_threshold: 0.99
   full_tile_keep_fraction: 0.25
@@ -380,7 +381,7 @@ eval:
   #   circle_annotator  an annotator-like circle seed: a random centre depth and radius (prompt.circle_seed_jitter's
   #                 ranges; its prob is ignored) instead of the inscribed circle x 0.95, with negatives kept and
   #                 the same with_neg / no_neg split. Production seeds are drawn by annotators, so this is the
-  #                 harder, truer circle. Never selects a checkpoint.
+  #                 harder, truer circle. The primary family (primary_val_prompt below).
   # All families of a sample share one image load and one encoder pass (see val:).
   # Validation runs in fp32 like infer.py and interactive.py; its precision should follow the server's inference precision.
   val_prompts: [circle_mask, correction, near_correct, point, centroid, circle_mask_noneg, circle_annotator]

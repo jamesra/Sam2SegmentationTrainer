@@ -2,7 +2,7 @@
 
 A tile with no boundary teaches focal and dice loss one lesson, predict foreground everywhere, and with a mask
 prompt it is a pure copy. Production still meets such tiles (the segmentation server walks big cells across
-tiles), so training keeps a deterministic fraction of them, gives them only point or circle prompts, and
+tiles), so training keeps a deterministic fraction of them in each epoch, gives them only point or circle prompts, and
 validation scores them apart from the headline number.
 """
 
@@ -33,8 +33,13 @@ def cap_full_tiles(
     threshold: float | None,
     keep_fraction: float,
     seed: int = 0,
+    epoch: int = 0,
 ) -> list[CropExample]:
-    """Drop all but about ``keep_fraction`` of the full tiles, chosen per location so the choice is repeatable.
+    """Drop all but about ``keep_fraction`` of the full tiles, a different share each epoch.
+
+    Each location has a fixed draw in [0, 1) (:func:`keep_hash`); epoch ``e`` keeps the draws in the window of width
+    ``keep_fraction`` that starts at ``e * keep_fraction``, wrapping at 1. So the choice is repeatable for a resume,
+    each epoch costs about the same, and over ``1 / keep_fraction`` epochs every full tile is trained on.
 
     Tiles below ``threshold`` and tiles of unknown coverage are untouched. ``keep_fraction`` 1.0 or a
     ``threshold`` of None keeps everything.
@@ -42,14 +47,9 @@ def cap_full_tiles(
     if threshold is None or keep_fraction >= 1.0:
         return list(examples)
     kept: list[CropExample] = []
-    # TODO(v7): the draw depends only on the location and the run seed, so the SAME ~keep_fraction of full tiles
-    # is kept every epoch and the rest are never seen in the whole run (v5: 3,809 kept, 12,148 never trained on).
-    # For model v7, mix the epoch into the draw (e.g. keep_hash(f"{example.split_key}|{epoch}", seed)) so a different
-    # quarter is used each epoch: same cost per epoch, every full tile seen over the run. Needs the epoch passed in
-    # here and the cap re-applied at each epoch start (train.py calls _cap_full_tiles only at start-up and on an
-    # inventory refresh). Do not change this mid-run: it would alter a live run's training set.
+    start = epoch * keep_fraction
     for example in examples:
-        if is_full_tile(example, threshold) and keep_hash(example.split_key, seed) >= keep_fraction:
+        if is_full_tile(example, threshold) and (keep_hash(example.split_key, seed) - start) % 1.0 >= keep_fraction:
             continue
         kept.append(example)
     return kept

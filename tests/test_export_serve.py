@@ -93,6 +93,13 @@ class ExportServeTests(unittest.TestCase):
         self.assertEqual(missing["SEED_LOGIT"], enc.SEED_LOGIT)
         self.assertEqual(out.getvalue().count("no saved config.yaml"), 2)
 
+    def test_an_unreadable_saved_config_stops_the_export(self) -> None:
+        with TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "config.yaml").write_text("prompt: [unclosed\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "no export written"):
+                serve_metadata(run_dir=run)
+
     def test_the_export_reads_the_config_next_to_the_checkpoint(self) -> None:
         with TemporaryDirectory() as tmp, mock.patch(
             "sam2_segmentation_trainer.export_serve.load_finetuned_model", return_value=nn.Linear(2, 2)

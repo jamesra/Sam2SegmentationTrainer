@@ -339,7 +339,7 @@ Use a fixed seed and the z-slab validation split.
 | `val.core_band_px` | 10 | Band ignored by core recall, leak and spill, and by corrective-click sampling |
 | `val.core_recall_target` | 0.975 | Checkpoint gate |
 | `val.merge_min_px` | 500 | A merge covers at least this many px of one neighbor's visible core, as well as 5% of it |
-| `val.epoch_subset` | 0.25 | Share of each volume validated every epoch (fixed, includes Approved) |
+| `val.epoch_subset` | 0.10 | Share of each volume validated every epoch (fixed, includes Approved) |
 | `val.full_every_n_epochs` | 3 | Full validation pass interval (and after the last epoch) |
 | `val.batch_size`, `val.metric_threads` | 4, 4 | Validation batch and metric threads |
 | `training.early_stopping_patience`, `early_stopping_floors` | 2; core recall 0.004, IoU 0.006, spill 0.006, merge rate 0.002, frag 0.012 | Epochs without a better checkpoint before stopping; the noise floor of each selection metric |

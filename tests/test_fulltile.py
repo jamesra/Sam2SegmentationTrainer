@@ -61,6 +61,17 @@ class CapTests(unittest.TestCase):
             self.assertLess(len(first), len(full))
             self.assertTrue(all(keep_hash(e.split_key, 7) < 0.5 for e in first))
 
+    def test_each_epoch_takes_another_share_and_all_are_seen(self) -> None:
+        with TemporaryDirectory() as tmp:
+            full = self._examples(Path(tmp))
+            shares = [
+                {e.split_key for e in cap_full_tiles(full, threshold=0.99, keep_fraction=0.25, seed=7, epoch=epoch)}
+                for epoch in range(5)
+            ]
+            self.assertEqual(sum(len(s) for s in shares[:4]), len(full))  # disjoint: no tile twice in one cycle
+            self.assertEqual(set().union(*shares[:4]), {e.split_key for e in full})
+            self.assertEqual(shares[4], shares[0])
+
     def test_leaves_other_tiles_alone(self) -> None:
         with TemporaryDirectory() as tmp:
             full = self._examples(Path(tmp))

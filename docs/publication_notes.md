@@ -177,6 +177,8 @@ All defined in `docs/depth_relative_trust.md`:
 - **An inference-only test of a new encoding** on a model trained with the old one shows the model's tolerance, not
   what training with the new encoding gives.
 
+- **Fully masked tiles rotate by epoch** (James, q002593, 2026-12-31). Keeping one fixed quarter left 12,148 of v5's 15,957 full tiles never trained on. Epoch `e` now keeps the tiles whose fixed draw falls in the window of width `full_tile_keep_fraction` starting at `e` times that fraction (wrapping at 1): same cost per epoch, repeatable on resume, all tiles seen over four epochs. Applies from the next model; no measurement of its effect yet.
+
 ## References
 
 - Bhatt, S. N., & Cosmadakis, S. S. (1987). The complexity of minimizing wire lengths in VLSI layouts. *Information

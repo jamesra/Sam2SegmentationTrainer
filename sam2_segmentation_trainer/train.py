@@ -900,10 +900,10 @@ def _full_tile_settings(cfg: DictConfig) -> tuple[float | None, float]:
     return (None if threshold is None else float(threshold)), keep
 
 
-def _cap_full_tiles(train_ex: list, cfg: DictConfig) -> list:
-    """Keep a deterministic fraction of the training tiles that the target fills completely."""
+def _cap_full_tiles(train_ex: list, cfg: DictConfig, epoch: int = 0) -> list:
+    """``epoch``'s share of the training tiles that the target fills completely, with every other tile."""
     threshold, keep = _full_tile_settings(cfg)
-    capped = cap_full_tiles(train_ex, threshold=threshold, keep_fraction=keep, seed=int(cfg.training.seed))
+    capped = cap_full_tiles(train_ex, threshold=threshold, keep_fraction=keep, seed=int(cfg.training.seed), epoch=epoch)
     dropped = len(train_ex) - len(capped)
     if dropped:
         print(f"fully masked tiles: kept {sum(is_full_tile(e, threshold) for e in capped)}, dropped {dropped} from training")
@@ -1542,7 +1542,8 @@ def _run_training(cfg: DictConfig, progress: TrainingProgress) -> Path:
         print(f"wrote split {run_split} mode={split.mode} even_per_volume={even}")
     gold = load_gold_set(cfg)
     train_ex, val_ex = partition_with_gold(gold, *split.partition(examples))
-    train_ex = _cap_full_tiles(train_ex, cfg)
+    train_pool = train_ex  # every training tile; each epoch trains on its own share of the full ones
+    train_ex = _cap_full_tiles(train_pool, cfg)
     if not train_ex or not val_ex:
         raise RuntimeError(
             f"empty split: train={len(train_ex)} val={len(val_ex)} (file {split_path})"
@@ -1873,8 +1874,8 @@ def _run_training(cfg: DictConfig, progress: TrainingProgress) -> Path:
             if grown != split:
                 split = grown
                 save_split(split, run_split)
-            train_ex, val_ex = partition_with_gold(gold, *split.partition(examples))
-            train_ex = _cap_full_tiles(train_ex, cfg)
+            train_pool, val_ex = partition_with_gold(gold, *split.partition(examples))
+            train_ex = _cap_full_tiles(train_pool, cfg, epoch)
             if not train_ex:
                 raise RuntimeError(
                     f"inventory refresh left no training examples under {data_dir}"
@@ -1893,6 +1894,9 @@ def _run_training(cfg: DictConfig, progress: TrainingProgress) -> Path:
             _record_training_data(run_dir, data_dir, volumes, train_ex, val_ex, cfg, tile_context)
         step0 = start_step if epoch == start_epoch else 0
         epoch_counter.set(epoch)
+        train_ds.replace_examples(_cap_full_tiles(train_pool, cfg, epoch))
+        n_train = len(train_ds)
+        batches_per_epoch = max(1, n_train // batch_size)
         indices = remaining_epoch_indices(
             n_train,
             seed,
